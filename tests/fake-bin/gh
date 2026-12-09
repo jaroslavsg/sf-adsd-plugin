@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stand-in for the gh CLI in the tests. Logs every call to $FAKE_GH_LOG and answers through the
+# respond function of the scenario file in $FAKE_GH_SCENARIO. Nothing outside the machine is contacted.
+set -uo pipefail
+echo "gh $*" >> "$FAKE_GH_LOG"
+respond() { echo "fake gh: no scenario for: $*" >&2; return 1; }
+# shellcheck source=/dev/null
+source "$FAKE_GH_SCENARIO"
+respond "$@"

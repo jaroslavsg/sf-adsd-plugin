@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stand-in for the sf CLI in the tests. Logs every call to $FAKE_SF_LOG and answers through the
+# respond function of the scenario file in $FAKE_SF_SCENARIO. Nothing outside the machine is contacted.
+set -uo pipefail
+echo "sf $*" >> "$FAKE_SF_LOG"
+respond() { echo "fake sf: no scenario for: $*" >&2; return 1; }
+# shellcheck source=/dev/null
+source "$FAKE_SF_SCENARIO"
+respond "$@"
