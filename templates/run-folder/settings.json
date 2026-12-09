@@ -6,7 +6,8 @@
   "enabledPlugins": {
     "sf-adsd@sf-adsd": true,
     "salesforce-development@salesforce": true,
-    "salesforce-code-quality@salesforce": true
+    "salesforce-code-quality@salesforce": true,
+    "experience-lwc@salesforce": true
   },
   "permissions": {
     "allow": [

@@ -1,7 +1,7 @@
 # Run-folder templates.
 S="$PLUGIN/templates/run-folder/settings.json"
 check "settings template is valid JSON" 'jq -e . "$S" >/dev/null'
-check "settings template enables the three plugins" '[[ "$(jq -c "[.enabledPlugins | to_entries[] | select(.value) | .key] | sort" "$S")" == "[\"salesforce-code-quality@salesforce\",\"salesforce-development@salesforce\",\"sf-adsd@sf-adsd\"]" ]]'
+check "settings template enables the four plugins" '[[ "$(jq -c "[.enabledPlugins | to_entries[] | select(.value) | .key] | sort" "$S")" == "[\"experience-lwc@salesforce\",\"salesforce-code-quality@salesforce\",\"salesforce-development@salesforce\",\"sf-adsd@sf-adsd\"]" ]]'
 check "settings template knows both marketplaces" '[[ "$(jq -r "[.extraKnownMarketplaces[].source.repo] | sort | join(\" \")" "$S")" == "forcedotcom/sf-skills jaroslavsg/sf-adsd-plugin" ]]'
 check "settings template denies pushes to main" 'jq -e ".permissions.deny | index(\"Bash(git push*main*)\")" "$S" >/dev/null'
 check "settings template denies force pushes" 'jq -e ".permissions.deny | index(\"Bash(git push --force*)\")" "$S" >/dev/null'
