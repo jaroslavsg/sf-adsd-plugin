@@ -1,0 +1,7 @@
+{
+  "orgAlias": "",
+  "deployCheckOrgAlias": "",
+  "jira": { "site": "", "projectKey": "" },
+  "confluence": { "spaceKey": "" },
+  "git": { "branch": "" }
+}

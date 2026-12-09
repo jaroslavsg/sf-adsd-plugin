@@ -1,0 +1,12 @@
+{
+  "name": "sf-adsd",
+  "owner": { "name": "jaroslavsg" },
+  "metadata": { "description": "AI-driven Salesforce delivery process for Claude Code" },
+  "plugins": [
+    {
+      "name": "sf-adsd",
+      "source": "./",
+      "description": "Takes a business request through refinement, design, build, review and QA, and a deploy check, with Jira, Confluence and three human approval points."
+    }
+  ]
+}

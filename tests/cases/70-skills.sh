@@ -1,0 +1,34 @@
+# Skills: frontmatter, the orchestrator's coverage of the process, and agent wiring.
+for s in deliver refine design build qa release status setup; do
+  f="$PLUGIN/skills/$s/SKILL.md"
+  check "skill $s exists" '[[ -f "$f" ]]'
+  [[ -f "$f" ]] || continue
+  check "skill $s name matches its folder" 'sed -n "2,8p" "$f" | grep -qx "name: $s"'
+  check "skill $s has a description" 'sed -n "2,8p" "$f" | grep -q "^description: ."'
+done
+D="$(cat "$PLUGIN"/skills/deliver/*.md 2>/dev/null)"
+for st in setup refine gate1 design gate2 build qa gate3 release done; do
+  check "deliver covers stage $st" 'grep -qw "$st" <<<"$D"'
+done
+check "the gate procedure marks the gate as awaited" 'grep -q "state await gate" "$PLUGIN/skills/deliver/gate.md"'
+check "the gate procedure records the decision" 'grep -q "state gate" "$PLUGIN/skills/deliver/gate.md"'
+check "deliver initialises the run with the model" 'grep -q "state init --model" "$PLUGIN/skills/deliver/SKILL.md"'
+check "deliver logs questions before asking" 'grep -q "state await question" "$PLUGIN/skills/deliver/SKILL.md"'
+wire() { grep -q "$2" "$PLUGIN/skills/$1/SKILL.md" 2>/dev/null; }
+check "refine uses sf-analyst" 'wire refine sf-analyst'
+check "design uses sf-architect" 'wire design sf-architect'
+check "build uses the three developers" 'wire build sf-config-dev && wire build sf-apex-dev && wire build sf-lwc-dev'
+check "qa uses reviewer, qa and writer" 'wire qa sf-reviewer && wire qa sf-qa && wire qa sf-tech-writer'
+check "release records the deploy check and the PR" 'wire release "event deploy_check" && wire release "event pr"'
+check "hand edits are measured at turn ends" '[[ "$(jq -r ".hooks.Stop[0].hooks[0].command" "$PLUGIN/hooks/hooks.json")" == *"hook stop" ]]'
+check "no skill counts hand edits itself" '! grep -rq "hand-edits" "$PLUGIN/skills"'
+check "no skill names a server-prefixed tool" '! grep -rq "mcp__" "$PLUGIN/skills"'
+body() { awk 'f >= 2; /^---$/ { f++ }' "$PLUGIN/skills/$1/SKILL.md"; }
+check "skills call the CLI by name, not through command substitution" '! grep -rq "\$(cat .sf-adsd/cli-path)" "$PLUGIN/skills"'
+check "deliver records agent events in one call from stdin" 'grep -q "sf-adsd state events <<" "$PLUGIN/skills/deliver/SKILL.md"'
+check "no skill puts the person's free text in shell quotes" '! grep -rq "\"<their words>\"\|\"<the question>\"" "$PLUGIN/skills"'
+check "qa uses the gate 3 change request" 'body qa | grep -q "change request"'
+check "setup writes settings with the CLI, which merges rule lists" 'grep -q "sf-adsd\" settings\|sf-adsd settings" "$PLUGIN/skills/setup/SKILL.md" && ! grep -q "jq -s" "$PLUGIN/skills/setup/SKILL.md"'
+check "the analyst reuses issues a stopped run already created" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-analyst.md"'
+check "QA reuses bugs a stopped run already filed" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-qa.md"'
+check "install steps use project scope" 'grep -q -- "--scope project" "$PLUGIN/README.md" && grep -q -- "--scope project" "$PLUGIN/docs/run-preparer.md" && ! grep -rq "/plugin install sf-adsd --marketplace" "$PLUGIN/README.md" "$PLUGIN/docs"'

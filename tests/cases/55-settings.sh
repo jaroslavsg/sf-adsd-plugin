@@ -1,0 +1,23 @@
+# sf-adsd settings: writes the run folder's .claude/settings.json from the template and sf-adsd.json.
+S="$PLUGIN/templates/run-folder/settings.json"
+check "the template does not allow every sf command" '! jq -e ".permissions.allow | index(\"Bash(sf *)\")" "$S" >/dev/null'
+check "the template does not allow every gh pr command" '! jq -e ".permissions.allow | index(\"Bash(gh pr *)\")" "$S" >/dev/null'
+check "the template allows creating and viewing a PR" 'jq -e "(.permissions.allow | index(\"Bash(gh pr create*)\")) and (.permissions.allow | index(\"Bash(gh pr view*)\"))" "$S" >/dev/null'
+check "the template denies merging a PR" 'jq -e ".permissions.deny | index(\"Bash(gh pr merge*)\")" "$S" >/dev/null'
+check "the template allows the CLI" 'jq -e ".permissions.allow | index(\"Bash(sf-adsd *)\")" "$S" >/dev/null'
+
+new_run_folder
+mkdir -p "$RUN/.claude"
+cat > "$RUN/.claude/settings.json" <<'JSON'
+{"model":"keep-me","permissions":{"allow":["Bash(npm run lint)","Bash(git status*)"],"deny":["Bash(rm -rf*)"]},"enabledPlugins":{"x@y":true}}
+JSON
+run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
+expect "settings writes the file" 0 ".claude/settings.json"
+R="$RUN/.claude/settings.json"
+check "settings keep the repo's own allow and deny rules" 'jq -e "(.permissions.allow | index(\"Bash(npm run lint)\")) and (.permissions.deny | index(\"Bash(rm -rf*)\"))" "$R" >/dev/null'
+check "settings keep other keys and plugins" 'jq -e ".model == \"keep-me\" and .enabledPlugins[\"x@y\"] and .enabledPlugins[\"sf-adsd@sf-adsd\"]" "$R" >/dev/null'
+check "settings add the template rules once" '[[ "$(jq "[.permissions.allow[] | select(. == \"Bash(git status*)\")] | length" "$R")" == 1 ]] && jq -e ".permissions.deny | index(\"Bash(git push --force*)\")" "$R" >/dev/null'
+check "settings allow sf only on the run's orgs" 'jq -e "[\"Bash(sf * --target-org practice-org)\", \"Bash(sf * --target-org practice-org *)\", \"Bash(sf * -o practice-org *)\", \"Bash(sf * --target-org=practice-org *)\", \"Bash(sf * --target-org practice-check *)\"] - .permissions.allow == []" "$R" >/dev/null'
+check "settings allow no sf rule that matches a longer alias" '! jq -e ".permissions.allow[] | select(test(\"practice-org\\\\*\"))" "$R" >/dev/null'
+run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
+check "settings can run twice without duplicates" '[[ "$(jq ".permissions.allow | length" "$R")" == "$(jq ".permissions.allow | unique | length" "$R")" ]]'
