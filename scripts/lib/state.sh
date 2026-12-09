@@ -23,7 +23,7 @@ state_init() {
   done
   [[ -n "$model" ]] || { echo "Usage: sf-adsd state init --model <id>" >&2; exit 2; }
   if [[ -f "$STATE_FILE" ]]; then echo "Run already initialised ($(jq -r .run_id "$STATE_FILE"))"; return 0; fi
-  mkdir -p "$LOG_DIR"
+  ensure_state_dir
   local claude_md=false plugins='[]'
   [[ -f "$HOME/.claude/CLAUDE.md" ]] && claude_md=true
   if [[ -f "$HOME/.claude/settings.json" ]]; then
@@ -33,9 +33,6 @@ state_init() {
     --arg started "$(now_utc)" --argjson claude_md "$claude_md" --argjson plugins "$plugins" \
     '{run_id: $run_id, plugin_version: $version, model: $model, started_at: $started, stage: "setup",
       pending: null, stages: {}, user_config: {claude_md: $claude_md, plugins: $plugins}}' > "$STATE_FILE"
-  if [[ -d "$RUN_DIR/.git" ]] && ! grep -qx '.sf-adsd/' "$RUN_DIR/.git/info/exclude" 2>/dev/null; then
-    mkdir -p "$RUN_DIR/.git/info"; echo '.sf-adsd/' >> "$RUN_DIR/.git/info/exclude"
-  fi
   log_event run_start "$(jq -c '{run_id, plugin_version, model, user_config}' "$STATE_FILE")"
   echo "Run initialised ($(jq -r .run_id "$STATE_FILE"))"
 }

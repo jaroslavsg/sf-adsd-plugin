@@ -35,3 +35,11 @@ json_update() {
 }
 
 plugin_version() { jq -r '.version // "unknown"' "$SF_ADSD_HOME/.claude-plugin/plugin.json" 2>/dev/null || echo unknown; }
+
+# ensure_state_dir: creates .sf-adsd/log in RUN_DIR and keeps .sf-adsd/ out of git.
+ensure_state_dir() {
+  mkdir -p "$RUN_DIR/.sf-adsd/log"
+  if [[ -d "$RUN_DIR/.git" ]] && ! grep -qx '.sf-adsd/' "$RUN_DIR/.git/info/exclude" 2>/dev/null; then
+    mkdir -p "$RUN_DIR/.git/info"; echo '.sf-adsd/' >> "$RUN_DIR/.git/info/exclude"
+  fi
+}
