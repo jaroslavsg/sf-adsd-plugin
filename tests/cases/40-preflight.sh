@@ -3,7 +3,7 @@ cat > "$TMP/sf-ok.sh" <<'SH'
 respond() {
   case "$*" in
     "org display --target-org practice-org --json"|"org display --target-org practice-check --json")
-      echo '{"status":0,"result":{"id":"00D000000000001","connectedStatus":"Connected"}}' ;;
+      echo '{"status":0,"result":{"id":"fake-org-id","connectedStatus":"Connected"}}' ;;
     *) echo '{"status":1,"message":"No authorization information found for '"$4"'."}'; return 1 ;;
   esac
 }
