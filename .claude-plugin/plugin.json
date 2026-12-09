@@ -1,0 +1,9 @@
+{
+  "name": "sf-adsd",
+  "version": "0.1.0",
+  "description": "AI-driven Salesforce delivery: one command takes a business request through refinement, design, build, review and QA, and a deploy check, with Jira, Confluence and three human approval points.",
+  "author": { "name": "jaroslavsg" },
+  "repository": "https://github.com/jaroslavsg/sf-adsd-plugin",
+  "license": "MIT",
+  "keywords": ["salesforce", "delivery", "jira", "confluence", "agents"]
+}
