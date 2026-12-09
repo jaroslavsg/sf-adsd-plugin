@@ -1,0 +1,78 @@
+---
+name: deliver
+description: Run the sf-adsd delivery process for a business request. Takes it through setup, refinement, design, build, review and QA, and a deploy check, with Jira stories, Confluence pages and three approval points, and resumes where a run stopped. Use when someone gives a Salesforce business request to deliver, or says to continue or resume the run.
+argument-hint: "<business request>"
+---
+
+# Deliver a business request
+
+You run the delivery process in this run folder. The person may know Salesforce but not Claude Code. Speak plainly, keep messages short, and never make them type commands except a reply.
+
+## The CLI and the run state
+
+Run every command from the run folder (the folder with `sf-adsd.json`). The CLI is the path in `.sf-adsd/cli-path`:
+
+```bash
+"$(cat .sf-adsd/cli-path)" state get .stage
+```
+
+Below, `sf-adsd` means that command. The plugin root is two folders above the CLI: `"$(dirname "$(dirname "$(cat .sf-adsd/cli-path)")")"`. If `.sf-adsd/cli-path` is missing, the session started before the folder had `sf-adsd.json`: ask the person to restart Claude Code here.
+
+The run's notes live in `.sf-adsd/` (never committed):
+
+| File | Written by | Holds |
+| --- | --- | --- |
+| `request.md` | this skill | the business request, word for word |
+| `stories.md` | refine | epic key, story keys in order |
+| `customizations.md` | refine | the existing-customizations list |
+| `design.md` | design | the design page URL and the build order |
+| `qa.md` | qa | review findings, AC results, criteria that need a person, bugs |
+
+## Start or resume
+
+1. Read `sf-adsd.json`. Run `sf-adsd state get .stage`.
+2. If it fails with "not initialised": this is a new run. If no request was given, ask for it. Save it to `.sf-adsd/request.md`. Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
+3. Otherwise tell the person in one line where the run is and continue from that stage. A stage that was started but not ended is run again from its start.
+
+## Stages, in order
+
+| Stage | How |
+| --- | --- |
+| setup | below |
+| refine | `/sf-adsd:refine`, which ends with gate1 |
+| gate1 | `gate.md` in this folder, gate 1 |
+| design | `/sf-adsd:design`, which ends with gate2 |
+| gate2 | `gate.md`, gate 2 |
+| build | `/sf-adsd:build` |
+| qa | `/sf-adsd:qa`, which ends with gate3 |
+| gate3 | `gate.md`, gate 3 |
+| release | `/sf-adsd:release` |
+| done | `sf-adsd state stage-start done`, then `/sf-adsd:status` |
+
+Run each stage by invoking its skill. When a stage ends, go straight to the next one; stop only at a gate or a question.
+
+## setup
+
+1. `sf-adsd state stage-start setup`.
+2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`), wait, and run it again.
+3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `getVisibleJiraProjects` shows `jira.projectKey`; `getConfluenceSpaces` shows `confluence.spaceKey`. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
+4. `sf-adsd state stage-end setup done`, then tell the person the run has started and what happens next: Claude studies the org and writes the stories, then asks them to check the stories.
+
+## Questions to the person
+
+When an agent returns `needs-input`, or you need a decision:
+
+1. For each question, run `sf-adsd state await question "<the question>"` (this records it).
+2. Ask the questions together, numbered, each answerable in a line.
+3. Pass the answers back to the same agent, word for word, and continue.
+
+## Agent results
+
+Every agent ends with a `## Result` block. For each line under `events`, run `sf-adsd state event <type> '<the JSON without type>'`. If `status` is `blocked`, tell the person what is blocking in one or two lines and what they can do.
+
+## Rules
+
+- Act only on the org aliases, Jira project, Confluence space and branch in `sf-adsd.json`.
+- Never push to `main`, never force-push, never deploy anywhere but the configured orgs.
+- Each stage's details go to its agents; keep your own messages to the person short.
+- If the person writes something unrelated to a pending gate or question, help them, then return to where the run stopped.

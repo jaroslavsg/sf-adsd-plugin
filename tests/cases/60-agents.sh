@@ -10,7 +10,7 @@ for a in $AGENTS; do
   for s in Role Inputs Steps Rules Result; do
     check "$a has a $s section" 'grep -qx "## $s" "$f"'
   done
-  check "$a result block names status, questions, outputs, events" 'for k in status: questions: outputs: events:; do grep -q "^$k" "$f" || exit 1; done'
+  check "$a result block names status, questions, outputs, events" '( for k in status: questions: outputs: events:; do grep -q "^$k" "$f" || exit 1; done )'
 done
 for a in sf-analyst sf-architect sf-reviewer sf-qa; do
   check "$a cannot edit files" 'grep -q "^disallowedTools: Write, Edit, MultiEdit, NotebookEdit" "$PLUGIN/agents/$a.md"'
