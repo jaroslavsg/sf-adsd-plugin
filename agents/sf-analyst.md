@@ -25,7 +25,7 @@ The calling skill gives you:
 3. Study the org's current configuration for the objects and processes the request touches: retrieve or query metadata with the Salesforce skills (`platform-metadata-retrieve`, `platform-soql-query`), and read the repo's `force-app`. Look for validation rules, Flows, triggers, assignment rules, queues, page layouts and record pages, permission sets and email templates on those objects.
 4. Write the existing-customizations list: each component, what it does today (checked in the metadata, not guessed), and which part of the request touches it.
 5. List what is unclear in the request. If an answer would change what gets built, stop and return `needs-input` with those questions. Otherwise state your assumption in the story's Context.
-6. Read the project's issue types with `getJiraProjectIssueTypesMetadata`. Create the epic (or update it on a re-run), then one story per user-visible capability, using `<plugin root>/templates/jira/story.md`. Use `createJiraIssue`, link each story to the epic, and add the label `sf-adsd`.
+6. Read the project's issue types with `getJiraProjectIssueTypesMetadata`. Search first for issues a stopped run may already have created (`searchJiraIssuesUsingJql`: `project = <KEY> AND labels = sf-adsd`) and update those instead of creating duplicates. Create the epic (or update it on a re-run), then one story per user-visible capability, using `<plugin root>/templates/jira/story.md`. Use `createJiraIssue`, link each story to the epic, and add the label `sf-adsd`.
 7. Check that every part of the request is covered by at least one acceptance criterion, and that every criterion can be tested on its own.
 
 ## Rules

@@ -10,13 +10,15 @@ You run the delivery process in this run folder. The person may know Salesforce 
 
 ## The CLI and the run state
 
-Run every command from the run folder (the folder with `sf-adsd.json`). The CLI is the path in `.sf-adsd/cli-path`:
+Run every command from the run folder (the folder with `sf-adsd.json`). The plugin's CLI is on the PATH as `sf-adsd` (the session start hook puts it there), and the run folder's settings allow it without asking:
 
 ```bash
-"$(cat .sf-adsd/cli-path)" state get .stage
+sf-adsd state get .stage
 ```
 
-Below, `sf-adsd` means that command. The plugin root is two folders above the CLI: `"$(dirname "$(dirname "$(cat .sf-adsd/cli-path)")")"`. If `.sf-adsd/cli-path` is missing, the session started before the folder had `sf-adsd.json`: ask the person to restart Claude Code here.
+`sf-adsd root` prints the plugin root (templates, `skills/deliver/gate.md`). If `sf-adsd` is not found, use the full path written in `.sf-adsd/cli-path` instead; if that file is missing too, the session started before the folder had `sf-adsd.json`: ask the person to restart Claude Code here.
+
+Never put the person's words or an agent's text inside shell quotes: pass free text on stdin with a quoted heredoc (`<<'EOF'`), as below.
 
 The run's notes live in `.sf-adsd/` (never committed):
 
@@ -31,7 +33,7 @@ The run's notes live in `.sf-adsd/` (never committed):
 ## Start or resume
 
 1. Read `sf-adsd.json`. Run `sf-adsd state get .stage`.
-2. If it fails with "not initialised": this is a new run. If no request was given, ask for it. Save it to `.sf-adsd/request.md`. Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
+2. If it fails with "not initialised": this is a new run. If no request was given, ask for it. Save it to `.sf-adsd/request.md` (with the Write tool). Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
 3. Otherwise tell the person in one line where the run is and continue from that stage. A stage that was started but not ended is run again from its start.
 
 ## Stages, in order
@@ -62,13 +64,30 @@ Run each stage by invoking its skill. When a stage ends, go straight to the next
 
 When an agent returns `needs-input`, or you need a decision:
 
-1. For each question, run `sf-adsd state await question "<the question>"` (this records it).
+1. Record the questions in one call (this also marks the person's next reply as an answer):
+
+   ```bash
+   sf-adsd state await question <<'EOF'
+   1. <first question>
+   2. <second question>
+   EOF
+   ```
+
 2. Ask the questions together, numbered, each answerable in a line.
 3. Pass the answers back to the same agent, word for word, and continue.
 
 ## Agent results
 
-Every agent ends with a `## Result` block. For each line under `events`, run `sf-adsd state event <type> '<the JSON without type>'`. If `status` is `blocked`, tell the person what is blocking in one or two lines and what they can do.
+Every agent ends with a `## Result` block. Record all lines under `events` in one call, each line exactly as the agent wrote it:
+
+```bash
+sf-adsd state events <<'EOF'
+{"type":"ac_result","story":"KEY-2","ac":"AC-1","result":"pass","evidence":"..."}
+{"type":"defect","key":"KEY-9","severity":"high","story":"KEY-2"}
+EOF
+```
+
+If `status` is `blocked`, tell the person what is blocking in one or two lines and what they can do.
 
 ## Rules
 

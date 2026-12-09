@@ -19,8 +19,13 @@ The plugin creates none of these; each run has its own.
 ## Set up the run folder
 
 1. Open the cloned repo, on the run branch, in Claude Code.
-2. Install the plugin: `/plugin install sf-adsd --marketplace jaroslavsg/sf-adsd-plugin`, then restart Claude Code.
-3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key, the Confluence space key and the branch, writes `sf-adsd.json` and `.claude/settings.json`, runs the readiness check, and commits both files on the run branch after you confirm.
+2. Install the plugin for this folder only, in a terminal in the folder, then restart Claude Code:
+
+   ```bash
+   claude plugin marketplace add jaroslavsg/sf-adsd-plugin
+   claude plugin install sf-adsd@sf-adsd --scope project
+   ```
+3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key, the Confluence space key and the branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), runs the readiness check, and commits both files on the run branch after you confirm.
 4. Restart Claude Code in the folder, type `/mcp`, choose `atlassian` and sign in as the run's Atlassian user.
 
 Hand the folder over. The person running the delivery starts with `/sf-adsd:deliver <business request>`.

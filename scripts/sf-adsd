@@ -3,11 +3,12 @@
 # Works with bash 3.2 (macOS default), jq and git.
 #
 #   sf-adsd state <init|stage-start|stage-end|await|gate|event|get> ...   run state and run log
-#   sf-adsd hook <prompt|edit|session-start>                             hook entry points (JSON on stdin)
+#   sf-adsd hook <prompt|edit|stop|session-start>                        hook entry points (JSON on stdin)
 #   sf-adsd preflight                                                    checks before a run
 #   sf-adsd status                                                       metrics for the run so far
-#   sf-adsd hand-edits <stage>                                           files changed outside Claude in a stage
 #   sf-adsd tokens                                                       Claude's own token use in this run
+#   sf-adsd settings                                                     writes .claude/settings.json for the run
+#   sf-adsd root                                                         prints the plugin folder
 set -uo pipefail
 SF_ADSD_HOME="$(cd "$(dirname "$0")/.." && pwd)"
 for lib in "$SF_ADSD_HOME"/scripts/lib/*.sh; do
@@ -16,7 +17,7 @@ for lib in "$SF_ADSD_HOME"/scripts/lib/*.sh; do
   source "$lib"
 done
 
-usage() { sed -n '4,9p' "$0" | sed 's/^# //'; }
+usage() { sed -n '4,10p' "$0" | sed 's/^# //'; }
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
@@ -25,7 +26,8 @@ case "$cmd" in
   hook) hook_main "$@" ;;
   preflight) preflight_main "$@" ;;
   status) status_main "$@" ;;
-  hand-edits) hand_edits_main "$@" ;;
   tokens) tokens_main "$@" ;;
+  settings) settings_main "$@" ;;
+  root) printf '%s\n' "$SF_ADSD_HOME" ;;
   *) echo "Unknown command: $cmd" >&2; usage >&2; exit 2 ;;
 esac

@@ -50,3 +50,20 @@ check "every log line is valid JSON with ts and stage" '[[ -s "$LOG" && -z "$(jq
 
 run /dev/null bash -c 'cd "$1" && "$2" state get .stage' _ "$TMP" "$CLI"
 expect "outside a run folder exits 3" 3 "not in an sf-adsd run folder"
+
+# A stage started again (resume, fix round) keeps the commit it first started from.
+new_run_folder
+( cd "$RUN" && "$CLI" state init --model m >/dev/null && "$CLI" state stage-start build >/dev/null )
+FIRST="$(git -C "$RUN" rev-parse HEAD)"
+echo x > "$RUN/story1.txt"; git -C "$RUN" add -A; git -C "$RUN" commit -qm "PRAC-1: story"
+( cd "$RUN" && "$CLI" state stage-start build >/dev/null )
+check "a restarted stage keeps its first base commit" '[[ "$(jq -r .stages.build.base_sha "$RUN/.sf-adsd/state.json")" == "$FIRST" ]]'
+
+# Agents' events in one call, from stdin; question text from stdin (no shell quoting of free text).
+( cd "$RUN" && printf '%s\n' '{"type":"ac_result","story":"PRAC-1","evidence":"it'"'"'s `fine` $(x)"}' '' '{"type":"defect","key":"PRAC-9"}' | "$CLI" state events >/dev/null )
+check "state events logs one event per line" '[[ "$(jq -r "select(.type==\"ac_result\" or .type==\"defect\") | .type" "$RUN/.sf-adsd/log/run.jsonl" | tr "\n" " ")" == "ac_result defect " ]]'
+check "state events keeps the text exactly" '[[ "$(jq -r "select(.type==\"ac_result\") | .evidence" "$RUN/.sf-adsd/log/run.jsonl")" == "it'"'"'s \`fine\` \$(x)" ]]'
+run /dev/null bash -c 'cd "$1" && printf "{\"story\":1}\n" | "$2" state events' _ "$RUN" "$CLI"
+expect "state events rejects a line without a type" 2 "no type"
+( cd "$RUN" && printf '%s\n' 'Which "status" field?' | "$CLI" state await question )
+check "a question can come from stdin" '[[ "$(jq -r .pending.text "$RUN/.sf-adsd/state.json")" == "Which \"status\" field?" ]]'

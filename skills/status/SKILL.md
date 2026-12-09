@@ -8,8 +8,10 @@ description: Show where the sf-adsd run is and its numbers so far — stage time
 From the run folder, run:
 
 ```bash
-"$(cat .sf-adsd/cli-path)" tokens >/dev/null; "$(cat .sf-adsd/cli-path)" status
+sf-adsd tokens >/dev/null; sf-adsd status
 ```
+
+If `sf-adsd` is not found, use the full path written in `.sf-adsd/cli-path`.
 
 Show the output as it is, in a code block. Under it, in two or three plain sentences: where the run is now, what happens next, and anything that needs the person (an open gate, a question, criteria that need a person, open bugs).
 

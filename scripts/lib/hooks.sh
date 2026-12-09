@@ -22,6 +22,7 @@ hook_prompt() {
     [[ -n "$pending" ]] && json_update "$STATE_FILE" '.pending = null'
   fi
   ensure_state_dir
+  hand_edits_detect
   append_jsonl "$LOG_DIR/prompts.jsonl" "$(jq -c --arg ts "$(now_utc)" --arg stage "$stage" --arg kind "$kind" \
     '{ts: $ts, session_id, prompt_id, transcript_path, stage: $stage, kind: $kind, prompt}' <<<"$input")"
 }
@@ -42,6 +43,12 @@ hook_edit() {
 hook_session_start() {
   local cli="$SF_ADSD_HOME/scripts/sf-adsd" msg
   ensure_state_dir
+  [[ -f "$STATE_FILE" ]] && hand_edits_detect
+  # Put the CLI on PATH for Claude's Bash commands in this session, so skills can call plain sf-adsd.
+  if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then
+    local line; line="$(printf 'export PATH=%q:"$PATH"' "$SF_ADSD_HOME/scripts")"
+    grep -qxF -- "$line" "$CLAUDE_ENV_FILE" 2>/dev/null || printf '%s\n' "$line" >> "$CLAUDE_ENV_FILE"
+  fi
   printf '%s\n' "$cli" > "$RUN_DIR/.sf-adsd/cli-path"
   if [[ -f "$STATE_FILE" ]]; then
     msg="sf-adsd run folder. Current stage: $(current_stage). Resume with /sf-adsd:deliver. sf-adsd CLI: $cli"
@@ -59,6 +66,7 @@ hook_main() {
   case "$name" in
     prompt) hook_prompt "$input" ;;
     edit) hook_edit "$input" ;;
+    stop) snapshot_take ;;
     session-start) hook_session_start ;;
   esac 2>/dev/null
   exit 0

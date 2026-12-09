@@ -34,13 +34,17 @@ state_init() {
     '{run_id: $run_id, plugin_version: $version, model: $model, started_at: $started, stage: "setup",
       pending: null, stages: {}, user_config: {claude_md: $claude_md, plugins: $plugins}}' > "$STATE_FILE"
   log_event run_start "$(jq -c '{run_id, plugin_version, model, user_config}' "$STATE_FILE")"
+  snapshot_take
   echo "Run initialised ($(jq -r .run_id "$STATE_FILE"))"
 }
 
 state_stage_start() {
   local stage="${1:?Usage: sf-adsd state stage-start <stage>}"; valid_stage "$stage"; require_state
   local sha; sha="$(git -C "$RUN_DIR" rev-parse HEAD 2>/dev/null || echo "")"
-  json_update "$STATE_FILE" '.stage = $s | .stages[$s] = ((.stages[$s] // {}) + {started_at: $t, base_sha: $sha, ended_at: null, result: null})' \
+  # A restarted stage (resume, fix round) keeps the commit it first started from: review, docs and
+  # hand edits all measure from there.
+  json_update "$STATE_FILE" '.stage = $s | .stages[$s] = ((.stages[$s] // {}) + {started_at: $t, ended_at: null, result: null})
+    | .stages[$s].base_sha //= $sha' \
     --arg s "$stage" --arg t "$(now_utc)" --arg sha "$sha"
   log_event stage_start "$(jq -nc --arg sha "$sha" '{base_sha: $sha}')"
 }
@@ -55,7 +59,9 @@ state_stage_end() {
 
 state_await() {
   local kind="${1:-}" text="${2:-}"; require_state
-  case "$kind" in gate|question) ;; *) echo "Usage: sf-adsd state await <gate|question> [<text>]" >&2; exit 2 ;; esac
+  case "$kind" in gate|question) ;; *) echo "Usage: sf-adsd state await <gate|question> [<text>, or the text on stdin]" >&2; exit 2 ;; esac
+  # Free text from stdin (a quoted heredoc) needs no shell quoting.
+  if [[ "$kind" == question && -z "$text" && ! -t 0 ]]; then text="$(cat)"; fi
   json_update "$STATE_FILE" '.pending = {kind: $k, text: $x, at: $t}' --arg k "$kind" --arg x "$text" --arg t "$(now_utc)"
   [[ "$kind" == question ]] && log_event question "$(jq -nc --arg x "$text" '{text: $x}')"
   return 0
@@ -76,6 +82,23 @@ state_event() {
   log_event "$type" "$json"
 }
 
+# state_events: one JSON object per stdin line, each with a "type" (an agent's Result events, as they
+# are). All lines are checked before any is logged.
+state_events() {
+  require_state
+  local lines line
+  lines="$(grep -v '^[[:space:]]*$' || true)"
+  [[ -n "$lines" ]] || return 0
+  while IFS= read -r line; do
+    jq -e 'type == "object" and (.type | type) == "string" and .type != ""' <<<"$line" >/dev/null 2>&1 \
+      || { echo "Event line is not a JSON object with a type (no type): $line" >&2; exit 2; }
+  done <<<"$lines"
+  while IFS= read -r line; do
+    log_event "$(jq -r .type <<<"$line")" "$(jq -c 'del(.type)' <<<"$line")"
+  done <<<"$lines"
+  echo "Logged $(grep -c . <<<"$lines") events"
+}
+
 state_get() { require_state; jq -r "${1:-.} // empty" "$STATE_FILE"; }
 
 state_main() {
@@ -88,7 +111,8 @@ state_main() {
     await) state_await "$@" ;;
     gate) state_gate "$@" ;;
     event) state_event "$@" ;;
+    events) state_events "$@" ;;
     get) state_get "$@" ;;
-    *) echo "Usage: sf-adsd state <init|stage-start|stage-end|await|gate|event|get> ..." >&2; exit 2 ;;
+    *) echo "Usage: sf-adsd state <init|stage-start|stage-end|await|gate|event|events|get> ..." >&2; exit 2 ;;
   esac
 }

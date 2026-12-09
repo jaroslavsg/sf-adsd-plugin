@@ -1,6 +1,6 @@
 # Approval gate
 
-Used after refine (gate 1), design (gate 2) and qa (gate 3). `sf-adsd` is the CLI from `.sf-adsd/cli-path`.
+Used after refine (gate 1), design (gate 2) and qa (gate 3). `sf-adsd` is the plugin's CLI (see the deliver skill).
 
 ## Open the gate
 
@@ -34,6 +34,8 @@ Reply **ok** to continue, or say what to change.
 
 ## Record the reply
 
-- "ok", "yes", "approve" or the like: `sf-adsd state gate <N> approve "<their words>"`, then `sf-adsd state stage-end gate<N> done`, and go to the next stage.
-- Anything else that asks for a change: `sf-adsd state gate <N> changes "<their words>"`, then run the stage before the gate again (refine, design or qa), giving its agents the person's words as the change request. Then open the gate again: the new round is counted.
+The person's words are already in the run log (the prompt hook records every message), so these commands take no text.
+
+- "ok", "yes", "approve" or the like: `sf-adsd state gate <N> approve`, then `sf-adsd state stage-end gate<N> done`, and go to the next stage.
+- Anything else that asks for a change: `sf-adsd state gate <N> changes`, then run the stage before the gate again (`/sf-adsd:refine`, `/sf-adsd:design` or `/sf-adsd:qa`) with the person's words, unchanged, as its change request. Then open the gate again: the new round is counted.
 - A question about the work: answer it briefly, run `sf-adsd state await gate` again, and ask for ok or changes.

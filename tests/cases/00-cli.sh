@@ -4,3 +4,5 @@ expect "help lists the subcommands" 0 "state"
 expect "help lists hook" 0 "hook"
 run /dev/null "$CLI" no-such-command
 expect "unknown subcommand exits 2" 2 "Unknown command: no-such-command"
+run /dev/null "$CLI" root
+expect "root prints the plugin folder" 0 "$PLUGIN"

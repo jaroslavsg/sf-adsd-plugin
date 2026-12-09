@@ -35,7 +35,7 @@ expect "session start says how to resume" 0 "/sf-adsd:deliver"
 check "session start writes the CLI path file" '[[ "$(cat "$RUN/.sf-adsd/cli-path")" == "$CLI" ]]'
 
 OUTSIDE="$TMP/not a run folder"; mkdir -p "$OUTSIDE"
-for h in prompt edit session-start; do
+for h in prompt edit session-start stop; do
   run /dev/null bash -c 'jq -nc --arg cwd "$1" "{session_id: \"s3\", cwd: \$cwd, prompt: \"hi\", tool_name: \"Write\", tool_input: {file_path: (\$cwd + \"/a\")}}" | "$2" hook "$3"' _ "$OUTSIDE" "$CLI" "$h"
   check "$h hook outside a run folder is silent" '[[ $RC == 0 && -z "$OUT" ]]'
 done
@@ -52,3 +52,9 @@ LINK="$TMP/link to run"; ln -s "$RUN" "$LINK"
 ( cd "$RUN" && "$CLI" state init --model m >/dev/null )
 hook_input "$LINK" '{tool_name: "Edit", tool_input: {file_path: ($cwd + "/README.md")}}' | "$CLI" hook edit
 check "edit through a symlinked path is still relative" '[[ "$(tail -1 "$RUN/.sf-adsd/log/edits.jsonl" | jq -r .file)" == README.md ]]'
+
+# Session start puts the CLI on PATH for Claude's Bash commands, once.
+ENVF="$TMP/claude env"; : > "$ENVF"
+for i in 1 2; do jq -nc --arg cwd "$RUN" '{session_id: "s2", source: "startup", cwd: $cwd}' | CLAUDE_ENV_FILE="$ENVF" "$CLI" hook session-start >/dev/null; done
+check "session start adds the CLI folder to PATH once" '[[ "$(grep -c "export PATH=" "$ENVF")" == 1 ]]'
+check "the PATH line works in a shell" '( source "$ENVF"; [[ "$(command -v sf-adsd)" == "$PLUGIN/scripts/sf-adsd" ]] )'

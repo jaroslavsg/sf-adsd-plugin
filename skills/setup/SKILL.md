@@ -14,7 +14,7 @@ You are helping the person who prepares a delivery run. The current folder must 
 The plugin root is `${CLAUDE_PLUGIN_ROOT}`. If that text is not a real path, find it with:
 
 ```bash
-ls -d ~/.claude/plugins/cache/sf-adsd/sf-adsd/*/ | tail -1
+ls -d ~/.claude/plugins/cache/sf-adsd/sf-adsd/*/ | sort -V | tail -1
 ```
 
 Call it `<plugin>`. The templates are in `<plugin>/templates/run-folder/`, and the CLI is `<plugin>/scripts/sf-adsd`.
@@ -41,7 +41,7 @@ Ask one short question at a time, and show what you will write before writing it
 ## 4. Write the files
 
 - `sf-adsd.json`: the template `<plugin>/templates/run-folder/sf-adsd.json` with the values filled in.
-- `.claude/settings.json`: the template `<plugin>/templates/run-folder/settings.json`. If the file already exists, merge them with `jq -s '.[0] * .[1]'` (existing file first, template second) and show the result.
+- `.claude/settings.json`: run `"<plugin>/scripts/sf-adsd" settings`. It writes the plugin's settings, keeps everything already in the file (including its own allow and deny rules), and allows Salesforce CLI commands without asking only on the two org aliases from `sf-adsd.json`. Show the result. If an alias changes later, run it again.
 
 ## 5. Check and commit
 

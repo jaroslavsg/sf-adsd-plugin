@@ -1,15 +1,29 @@
 # Metrics: hand edits, token use, status.
 new_run_folder
 ( cd "$RUN" && "$CLI" state init --model test-model >/dev/null && "$CLI" state stage-start build >/dev/null )
+hk() { jq -nc --arg cwd "$RUN" '{session_id: "s1", cwd: $cwd, prompt: "go"}' | "$CLI" hook "$1"; }
+HE() { jq -r 'select(.type == "hand_edit") | .file' "$RUN/.sf-adsd/log/run.jsonl" | sort | tr "\n" "|"; }
+# Claude's turn: files written by tools, by Bash (an org retrieve, left uncommitted) and a commit.
+hk prompt
 echo "by claude" > "$RUN/claude.txt"
 jq -nc --arg cwd "$RUN" '{cwd: $cwd, tool_name: "Write", tool_input: {file_path: ($cwd + "/claude.txt")}}' | "$CLI" hook edit
-echo "by hand" > "$RUN/committed by hand.txt"; git -C "$RUN" add -A; git -C "$RUN" commit -qm "hand"
+mkdir -p "$RUN/force-app"; echo "retrieved" > "$RUN/force-app/Retrieved.xml"; echo "bash" > "$RUN/Generated.cls"
+git -C "$RUN" add Generated.cls; git -C "$RUN" commit -qm "PRAC-1: generated"
+hk stop
+check "nothing Claude wrote in its turn is a hand edit" '[[ -z "$(HE)" ]]'
+# Between turns the person commits a new file, leaves an untracked one and edits a retrieved file.
+echo "by hand" > "$RUN/committed by hand.txt"; git -C "$RUN" add "committed by hand.txt"; git -C "$RUN" commit -qm "hand"
 echo "untracked" > "$RUN/untracked.txt"
-run /dev/null bash -c 'cd "$1" && "$2" hand-edits build' _ "$RUN" "$CLI"
-expect "hand edits list a committed file Claude did not write" 0 "committed by hand.txt" "claude.txt"
-expect "hand edits list an untracked file" 0 "untracked.txt"
-check "hand edits are logged as events" '[[ "$(jq -r "select(.type == \"hand_edit\") | .file" "$RUN/.sf-adsd/log/run.jsonl" | sort | tr "\n" "|")" == "committed by hand.txt|untracked.txt|" ]]'
-check "run state is never a hand edit" '! grep -q "\.sf-adsd" <<<"$OUT"'
+echo "changed by hand" >> "$RUN/force-app/Retrieved.xml"
+hk prompt
+check "the person's changes between turns are hand edits" '[[ "$(HE)" == "committed by hand.txt|force-app/Retrieved.xml|untracked.txt|" ]]'
+check "hand edits name the stage they happened in" '[[ "$(jq -r "select(.type == \"hand_edit\") | .in_stage" "$RUN/.sf-adsd/log/run.jsonl" | sort -u)" == build ]]'
+hk stop; ( cd "$RUN" && "$CLI" state stage-start design >/dev/null ); hk prompt; hk stop
+check "uncommitted files are not counted again in a later stage" '[[ "$(HE)" == "committed by hand.txt|force-app/Retrieved.xml|untracked.txt|" ]]'
+check "run state is never a hand edit" '! grep -q "\.sf-adsd" <<<"$(HE)"'
+echo "edited while Claude Code was closed" >> "$RUN/claude.txt"
+jq -nc --arg cwd "$RUN" '{session_id: "s2", source: "startup", cwd: $cwd}' | "$CLI" hook session-start >/dev/null
+check "session start counts edits made while Claude Code was closed" 'grep -q "|claude.txt|" <<<"|$(HE)"'
 
 T="$FIXTURES/transcripts/s1.jsonl"
 jq -nc --arg cwd "$RUN" --arg t "$T" '{session_id: "s1", transcript_path: $t, cwd: $cwd, prompt: "go"}' | "$CLI" hook prompt
@@ -34,11 +48,11 @@ check "tokens give a total" '[[ "$(jq -r .total.output_tokens "$TOK")" == 157 ]]
   "$CLI" state stage-end build done ) >/dev/null
 run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
 expect "status shows the model and plugin version" 0 "plugin 0.1.0, model test-model"
-expect "status counts human messages by kind" 0 "steering: 3"
+expect "status counts human messages by kind" 0 "steering: 6"
 expect "status counts gate messages" 0 "gate: 2"
 expect "status counts gate rounds" 0 "Gate rounds: gate1=2 gate2=0 gate3=0"
 expect "status counts failed deploys" 0 "Failed deploys: 1"
-expect "status counts hand edits" 0 "Hand edits: 2"
+expect "status counts hand edits" 0 "Hand edits: 4"
 expect "status sums AC results" 0 "AC: pass 3, fail 1, needs-person 1"
 expect "status lists defects by severity" 0 "Defects: high 1"
 expect "status shows the last test run" 0 "Tests: Passed, coverage 87%, existing tests pass: true"

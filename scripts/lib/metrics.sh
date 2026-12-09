@@ -1,24 +1,62 @@
-# sf-adsd hand-edits | tokens | status: the run's metrics, from state.json and the logs.
+# Hand edits, sf-adsd tokens and sf-adsd status: the run's metrics, from state.json and the logs.
 
-# hand_edits_main <stage>: files changed since the stage's base commit (committed, staged, unstaged,
-# untracked) that Claude did not write; logs each once as a hand_edit event.
-hand_edits_main() {
-  require_run_folder; require_state
-  local stage="${1:?Usage: sf-adsd hand-edits <stage>}" base claude seen f found=0
-  valid_stage "$stage"
-  base="$(jq -r --arg s "$stage" '.stages[$s].base_sha // empty' "$STATE_FILE")"
-  [[ -n "$base" ]] || { echo "Stage $stage has not started" >&2; exit 2; }
-  claude="$(jq -r '.file' "$LOG_DIR/edits.jsonl" 2>/dev/null | sort -u)"
-  seen="$(jq -r --arg s "$stage" 'select(.type == "hand_edit" and .in_stage == $s) | .file' "$LOG_DIR/run.jsonl" 2>/dev/null)"
+# Hand edits are changes the person makes between Claude's turns. The Stop hook writes a snapshot of
+# the working tree when Claude's turn ends; the next prompt (or session start) compares the tree with
+# it and logs each changed file once per stage as a hand_edit event. Whatever Claude writes during its
+# turn, by any tool, is never counted.
+
+# dirty_files: files that differ from HEAD (changed, deleted, untracked), one per line, minus .sf-adsd/.
+dirty_files() {
+  { git -C "$RUN_DIR" -c core.quotePath=false diff --name-only --relative HEAD 2>/dev/null
+    git -C "$RUN_DIR" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null
+  } | grep -v '^\.sf-adsd/' | sort -u
+}
+
+# snapshot_write <file>: line 1 HEAD (or "none"), then "<blob hash or ->TAB<path>" per dirty file.
+snapshot_write() {
+  local out="$1" f
+  dirty_files > "$out.all"; : > "$out.ex"; : > "$out.gone"
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
-    case "$f" in .sf-adsd/*) continue ;; esac
-    grep -qxF -- "$f" <<<"$claude" && continue
-    echo "$f"; found=$((found + 1))
-    grep -qxF -- "$f" <<<"$seen" || log_event hand_edit "$(jq -nc --arg f "$f" --arg s "$stage" '{file: $f, in_stage: $s}')"
-  done < <( { git -C "$RUN_DIR" -c core.quotePath=false diff --name-only "$base"
-              git -C "$RUN_DIR" -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u )
-  [[ $found -gt 0 ]] || echo "No hand edits in $stage"
+    if [[ -f "$RUN_DIR/$f" ]]; then printf '%s\n' "$f" >> "$out.ex"; else printf -- '-\t%s\n' "$f" >> "$out.gone"; fi
+  done < "$out.all"
+  { git -C "$RUN_DIR" rev-parse HEAD 2>/dev/null || echo none
+    [[ -s "$out.ex" ]] && (cd "$RUN_DIR" && git hash-object --stdin-paths < "$out.ex") | paste - "$out.ex"
+    cat "$out.gone"; } > "$out.tmp" && mv "$out.tmp" "$out"
+  rm -f "$out.all" "$out.ex" "$out.gone"
+}
+
+snapshot_take() { [[ -f "$STATE_FILE" ]] || return 0; ensure_state_dir; snapshot_write "$RUN_DIR/.sf-adsd/snapshot"; }
+
+# hand_edits_detect: logs files whose content changed since the last snapshot, then renews it.
+hand_edits_detect() {
+  local snap="$RUN_DIR/.sf-adsd/snapshot" cur="$RUN_DIR/.sf-adsd/snapshot.now" old_head new_head
+  local stage seen f o n committed="$RUN_DIR/.sf-adsd/snapshot.commits"
+  [[ -f "$snap" && -f "$STATE_FILE" ]] || { snapshot_take; return 0; }
+  snapshot_write "$cur"
+  old_head="$(head -1 "$snap")"; new_head="$(head -1 "$cur")"
+  : > "$committed"
+  if [[ "$old_head" != none && "$old_head" != "$new_head" ]]; then
+    git -C "$RUN_DIR" -c core.quotePath=false diff --name-only --relative "$old_head" HEAD > "$committed" 2>/dev/null
+  fi
+  stage="$(current_stage)"
+  seen="$(jq -r --arg s "$stage" 'select(.type == "hand_edit" and .in_stage == $s) | .file' "$LOG_DIR/run.jsonl" 2>/dev/null)"
+  # One line per path seen dirty before, dirty now or committed since: path, old blob, new blob
+  # ("." where the file matched its commit, resolved below).
+  while IFS=$'\t' read -r f o n; do
+    case "$f" in .sf-adsd/*|"") continue ;; esac
+    [[ "$o" != . ]] || o="$(git -C "$RUN_DIR" rev-parse -q --verify "$old_head:$f" 2>/dev/null || echo -)"
+    [[ "$n" != . ]] || n="$(git -C "$RUN_DIR" rev-parse -q --verify "HEAD:$f" 2>/dev/null || echo -)"
+    [[ "$o" == "$n" ]] && continue
+    grep -qxF -- "$f" <<<"$seen" && continue
+    log_event hand_edit "$(jq -nc --arg f "$f" --arg s "$stage" '{file: $f, in_stage: $s}')"
+    seen="$seen"$'\n'"$f"
+  done < <(awk -F'\t' '
+    FILENAME == ARGV[1] { if (FNR > 1) { o[$2] = $1; k[$2] = 1 }; next }
+    FILENAME == ARGV[2] { if (FNR > 1) { n[$2] = $1; k[$2] = 1 }; next }
+    { k[$0] = 1 }
+    END { for (f in k) print f "\t" ((f in o) ? o[f] : ".") "\t" ((f in n) ? n[f] : ".") }' "$snap" "$cur" "$committed")
+  mv "$cur" "$snap"; rm -f "$committed"
 }
 
 # tokens_main: Claude's own token use, from the session transcripts named in prompts.jsonl and their

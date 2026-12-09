@@ -19,7 +19,14 @@ The plugin also records the run's numbers: time per stage, your messages by kind
 Someone has prepared the run folder for you (see [docs/run-preparer.md](docs/run-preparer.md)). Then:
 
 1. Open the run folder in Claude Code (the desktop app's Code tab, or `claude` in a terminal) and trust the folder when asked.
-2. Install the plugin once, if Claude has not offered it: `/plugin install sf-adsd --marketplace jaroslavsg/sf-adsd-plugin`, then restart Claude Code in the folder.
+2. When Claude Code offers to install the plugins the folder's settings name, accept. If it does not offer, run these in a terminal in the run folder, then restart Claude Code there:
+
+   ```bash
+   claude plugin marketplace add jaroslavsg/sf-adsd-plugin
+   claude plugin install sf-adsd@sf-adsd --scope project
+   ```
+
+   Project scope keeps the plugin to this folder: it does nothing in your other projects.
 3. Sign in to Atlassian: type `/mcp`, choose `atlassian`, sign in in the browser, and pick your site.
 4. Make sure the Salesforce CLI is logged in to the run's org (`sf org list`); if not, `sf org login web --alias <alias>`.
 5. Type `/sf-adsd:deliver` followed by your business request.
