@@ -6,7 +6,8 @@ for a in $AGENTS; do
   [[ -f "$f" ]] || continue
   check "$a name matches its file" 'sed -n "2,12p" "$f" | grep -qx "name: $a"'
   check "$a has a description" 'sed -n "2,12p" "$f" | grep -q "^description: ."'
-  check "$a inherits the session model" 'sed -n "2,12p" "$f" | grep -qx "model: inherit"'
+  case "$a" in sf-qa|sf-tech-writer|sf-config-dev) m=sonnet ;; *) m=inherit ;; esac
+  check "$a runs on model $m" 'sed -n "2,12p" "$f" | grep -qx "model: $m"'
   for s in Role Inputs Steps Rules Result; do
     check "$a has a $s section" 'grep -qx "## $s" "$f"'
   done

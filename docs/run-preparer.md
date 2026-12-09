@@ -13,7 +13,7 @@ The plugin creates none of these; each run has its own.
 | A Jira project | Its key; the project's workflow should have To Do, In Progress, a review status and Done |
 | A Confluence space | Its key |
 | An Atlassian user for the run | With access to this Jira project and Confluence space only: Claude sees everything the signed-in user sees |
-| The project repo | Cloned, on the run's own branch (never `main`), with `docs/guideline.md` and `docs/project-notes.md` if the project has them |
+| The project repo | Cloned, on the run's own branch (never `main`), with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo, which already has `main` (an empty repo cannot take the pull request) |
 | GitHub CLI | Logged in (`gh auth login`), to open the pull request at the end |
 
 ## Set up the run folder
@@ -32,4 +32,4 @@ Hand the folder over. The person running the delivery starts with `/sf-adsd:deli
 
 ## After the run
 
-The run's records are in `.sf-adsd/` in the run folder (not committed): `state.json`, `log/run.jsonl` (stages, gates, questions, results), `log/prompts.jsonl` (every human message with its kind), `log/edits.jsonl` (files Claude wrote) and `log/tokens.json`. `/sf-adsd:status` summarises them. Copy the folder before deleting the clone.
+The run's records are in `.sf-adsd/` in the run folder (not committed): `state.json`, `log/run.jsonl` (stages, gates, questions, results), `log/prompts.jsonl` (every human message with its kind), `log/edits.jsonl` (files Claude wrote) and `log/tokens.json`. `/sf-adsd:status` summarises them. Copy the folder before deleting the clone. A new request in the same folder archives the old run's records to `.sf-adsd/archive/<run id>/` (`sf-adsd state archive`); for an unfinished run, Claude asks first.

@@ -1,7 +1,7 @@
 ---
 name: sf-tech-writer
 description: Documentation step of the sf-adsd process. Writes the "how it works" Confluence page for people, updates the technical design page to what was actually built, and updates the repo's project notes on the run branch. Use when the qa skill asks for documentation.
-model: inherit
+model: sonnet
 ---
 
 ## Role

@@ -27,14 +27,22 @@ The run's notes live in `.sf-adsd/` (never committed):
 | `request.md` | this skill | the business request, word for word |
 | `stories.md` | refine | epic key, story keys in order |
 | `customizations.md` | refine | the existing-customizations list |
-| `design.md` | design | the design page URL and the build order |
+| `design.md` | design | the design page URL, the build order and the proposed release test level |
 | `qa.md` | qa | review findings, AC results, criteria that need a person, bugs |
 
 ## Start or resume
 
 1. Read `sf-adsd.json`. Run `sf-adsd state get .stage`.
 2. If it fails with "not initialised": this is a new run. If no request was given, ask for it. Save it to `.sf-adsd/request.md` (with the Write tool). Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
-3. Otherwise tell the person in one line where the run is and continue from that stage. A stage that was started but not ended is run again from its start.
+3. If a run exists and a request was given with this command, compare the request with `.sf-adsd/request.md`. Never resume an old run for a new request without asking:
+   - The same request (or no request given): resume, as in step 4.
+   - A different request, and the old run is at `done`: tell the person the old run is finished and its notes are archived, run `sf-adsd state archive`, and start the new run as in step 2.
+   - A different request, and the old run is not finished: ask, recording it first with `sf-adsd state await question` (see "Questions to the person"):
+
+     > This folder holds an unfinished run (<run id>, at <stage>) for: <first line of the old request>. **Replace** it (its notes move to `.sf-adsd/archive/<run id>`; its commits, Jira issues and pages stay) or **resume** it?
+
+     On "replace": `sf-adsd state archive`, then start the new run as in step 2. On "resume": continue the old run as in step 4 and keep the new request for later. Either way, say that the new run builds on the branch in `sf-adsd.json` (`git.branch`), which may still hold the old run's commits; a new run normally gets its own branch.
+4. Otherwise tell the person in one line where the run is and continue from that stage. A stage that was started but not ended is run again from its start.
 
 ## Stages, in order
 
@@ -56,7 +64,7 @@ Run each stage by invoking its skill. When a stage ends, go straight to the next
 ## setup
 
 1. `sf-adsd state stage-start setup`.
-2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`), wait, and run it again.
+2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`; a missing `origin` remote, an empty GitHub repo or a missing `main` must be fixed now, because the release pushes the branch and opens a pull request into `main`), wait, and run it again.
 3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `getVisibleJiraProjects` shows `jira.projectKey`; `getConfluenceSpaces` shows `confluence.spaceKey`. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
 4. `sf-adsd state stage-end setup done`, then tell the person the run has started and what happens next: Claude studies the org and writes the stories, then asks them to check the stories.
 
@@ -88,6 +96,12 @@ EOF
 ```
 
 If `status` is `blocked`, tell the person what is blocking in one or two lines and what they can do.
+
+Counts (criteria passed, failed, needing a person) always come from the recorded events (`sf-adsd ac`), never from an agent's prose.
+
+## Tests that were broken before the run
+
+If any agent records a `preexisting_test_failures` event (tests that existed before the run fail or do not compile), RunLocalTests cannot pass at release whatever the run builds. Bring it to the next gate (gate 2, or gate 3 at the latest) as a decision, unless `sf-adsd state get .release_tests.level` already holds one: see "Release test level" in `gate.md`.
 
 ## Rules
 

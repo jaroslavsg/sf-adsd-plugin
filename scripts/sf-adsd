@@ -2,10 +2,13 @@
 # sf-adsd: run state, hooks, metrics and preflight for the sf-adsd delivery process.
 # Works with bash 3.2 (macOS default), jq and git.
 #
-#   sf-adsd state <init|stage-start|stage-end|await|gate|event|get> ...   run state and run log
+#   sf-adsd state <init|archive|stage-start|stage-end|await|gate|test-level|event|events|get> ...
+#                                                                        run state and run log
 #   sf-adsd hook <prompt|edit|stop|session-start>                        hook entry points (JSON on stdin)
 #   sf-adsd preflight                                                    checks before a run
 #   sf-adsd status                                                       metrics for the run so far
+#   sf-adsd ac                                                           acceptance-criteria counts from the run log
+#   sf-adsd test-classes                                                 Apex test classes this run added or changed
 #   sf-adsd tokens                                                       Claude's own token use in this run
 #   sf-adsd settings                                                     writes .claude/settings.json for the run
 #   sf-adsd root                                                         prints the plugin folder
@@ -17,7 +20,7 @@ for lib in "$SF_ADSD_HOME"/scripts/lib/*.sh; do
   source "$lib"
 done
 
-usage() { sed -n '4,10p' "$0" | sed 's/^# //'; }
+usage() { awk '/^set -uo/ { exit } NR >= 5 { sub(/^# ?/, ""); print }' "$0"; }
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
@@ -26,6 +29,8 @@ case "$cmd" in
   hook) hook_main "$@" ;;
   preflight) preflight_main "$@" ;;
   status) status_main "$@" ;;
+  ac) ac_main "$@" ;;
+  test-classes) test_classes_main "$@" ;;
   tokens) tokens_main "$@" ;;
   settings) settings_main "$@" ;;
   root) printf '%s\n' "$SF_ADSD_HOME" ;;

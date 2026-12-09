@@ -35,6 +35,14 @@ Every choice between configuration and code is in this table, with its reason.
 
 <Permission sets, field access, sharing, and who gets what.>
 
+The permission sets are created, and assigned to the run's Salesforce CLI user, in build step 1 (the first story that creates an object or field); each later story adds its own fields to them. That way every story is checked with real records from the start. <If access cannot come first, the step where it comes and why.>
+
+## Build order
+
+| Step | Story | Layers (config, apex, lwc) | Main object | What it builds |
+| --- | --- | --- | --- | --- |
+| 1 | <key> | <layers> | <object> | <including the permission sets and their assignment to the run user> |
+
 ## Impact on existing configuration
 
 | Existing component | What it does today | Effect of this design | How it stays working |
@@ -50,6 +58,8 @@ Every item on the existing-customizations list appears here, even when the effec
 ## Deployment notes
 
 <Order of deployment, manual steps, settings that cannot be deployed.>
+
+Release test level: <RunLocalTests | RunSpecifiedTests with the run's own test classes, because these tests that existed before the run fail: ...>. <A level other than RunLocalTests is a decision for gate 2.>
 
 ## Open questions
 

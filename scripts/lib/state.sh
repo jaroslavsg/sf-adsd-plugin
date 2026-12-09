@@ -22,7 +22,10 @@ state_init() {
     case "$1" in --model) model="${2:-}"; shift 2 ;; *) echo "Unknown option: $1" >&2; exit 2 ;; esac
   done
   [[ -n "$model" ]] || { echo "Usage: sf-adsd state init --model <id>" >&2; exit 2; }
-  if [[ -f "$STATE_FILE" ]]; then echo "Run already initialised ($(jq -r .run_id "$STATE_FILE"))"; return 0; fi
+  if [[ -f "$STATE_FILE" ]]; then
+    echo "Run already initialised ($(jq -r .run_id "$STATE_FILE"), at $(current_stage)). To start a new run, archive this one first: sf-adsd state archive"
+    return 0
+  fi
   ensure_state_dir
   local claude_md=false plugins='[]'
   [[ -f "$HOME/.claude/CLAUDE.md" ]] && claude_md=true
@@ -36,6 +39,44 @@ state_init() {
   log_event run_start "$(jq -c '{run_id, plugin_version, model, user_config}' "$STATE_FILE")"
   snapshot_take
   echo "Run initialised ($(jq -r .run_id "$STATE_FILE"))"
+}
+
+# state_archive: moves the current run's notes and logs (everything in .sf-adsd/ but archive/ and
+# cli-path) to .sf-adsd/archive/<run_id>/, so `state init` can start a new run. Commits, Jira and
+# Confluence are left as they are.
+state_archive() {
+  require_state
+  local run_id dest name
+  run_id="$(jq -r '.run_id // empty' "$STATE_FILE")"; [[ -n "$run_id" ]] || run_id="unknown-$(date -u +%Y%m%d-%H%M%S)"
+  log_event run_archived "$(jq -nc --arg r "$run_id" '{run_id: $r}')"
+  dest="$RUN_DIR/.sf-adsd/archive/$run_id"
+  [[ -e "$dest" ]] && dest="$dest-$(date -u +%Y%m%d-%H%M%S)"
+  mkdir -p "$dest"
+  for name in "$RUN_DIR"/.sf-adsd/* "$RUN_DIR"/.sf-adsd/.[!.]*; do
+    [[ -e "$name" ]] || continue
+    case "$(basename "$name")" in archive|cli-path) continue ;; esac
+    mv "$name" "$dest/"
+  done
+  echo "Archived run $run_id to .sf-adsd/archive/$(basename "$dest")"
+}
+
+# state_test_level <RunLocalTests|RunSpecifiedTests> [<Class1,Class2>]: the test level the release's
+# deploy check uses, as the person decided at a gate. RunSpecifiedTests without classes means the
+# run's own test classes, which the release lists with `sf-adsd test-classes`. The reason may come on stdin.
+state_test_level() {
+  local level="${1:-}" tests="${2:-}" reason=""; require_state
+  case "$level" in
+    RunLocalTests) tests="" ;;
+    RunSpecifiedTests) ;;
+    *) echo "Usage: sf-adsd state test-level <RunLocalTests|RunSpecifiedTests> [<Class1,Class2>] [reason on stdin]" >&2; exit 2 ;;
+  esac
+  [[ ! -t 0 ]] && reason="$(cat)"
+  json_update "$STATE_FILE" '.release_tests = {level: $l, tests: ($t | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))),
+      reason: $r, decided_at: $at, decided_in: .stage}' \
+    --arg l "$level" --arg t "$tests" --arg r "$reason" --arg at "$(now_utc)"
+  log_event release_test_level "$(jq -c '.release_tests | {level, tests, reason}' "$STATE_FILE")"
+  if [[ "$level" == RunSpecifiedTests && -z "$tests" ]]; then tests="the run's own test classes"; fi
+  echo "Release test level: $level${tests:+ ($tests)}"
 }
 
 state_stage_start() {
@@ -106,6 +147,8 @@ state_main() {
   local sub="${1:-}"; shift || true
   case "$sub" in
     init) state_init "$@" ;;
+    archive) state_archive "$@" ;;
+    test-level) state_test_level "$@" ;;
     stage-start) state_stage_start "$@" ;;
     stage-end) state_stage_end "$@" ;;
     await) state_await "$@" ;;
@@ -113,6 +156,6 @@ state_main() {
     event) state_event "$@" ;;
     events) state_events "$@" ;;
     get) state_get "$@" ;;
-    *) echo "Usage: sf-adsd state <init|stage-start|stage-end|await|gate|event|events|get> ..." >&2; exit 2 ;;
+    *) echo "Usage: sf-adsd state <init|archive|stage-start|stage-end|await|gate|test-level|event|events|get> ..." >&2; exit 2 ;;
   esac
 }
