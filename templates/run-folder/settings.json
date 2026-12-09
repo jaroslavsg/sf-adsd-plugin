@@ -1,0 +1,41 @@
+{
+  "extraKnownMarketplaces": {
+    "sf-adsd": { "source": { "source": "github", "repo": "jaroslavsg/sf-adsd-plugin" } },
+    "salesforce": { "source": { "source": "github", "repo": "forcedotcom/sf-skills" } }
+  },
+  "enabledPlugins": {
+    "sf-adsd@sf-adsd": true,
+    "salesforce-development@salesforce": true,
+    "salesforce-code-quality@salesforce": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(sf *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git switch run/*)",
+      "Bash(git push origin run/*)",
+      "Bash(git push -u origin run/*)",
+      "Bash(gh pr *)",
+      "Bash(jq *)",
+      "Bash(npm test*)",
+      "Bash(npx jest*)",
+      "mcp__plugin_sf-adsd_atlassian",
+      "mcp__atlassian"
+    ],
+    "deny": [
+      "Bash(git push*main*)",
+      "Bash(git push*master*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(sf org delete*)",
+      "Bash(sf project deploy quick*)",
+      "Bash(sf project delete*)"
+    ]
+  }
+}
