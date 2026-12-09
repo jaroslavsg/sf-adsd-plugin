@@ -1,9 +1,11 @@
 # Hand edits, sf-adsd tokens and sf-adsd status: the run's metrics, from state.json and the logs.
 
-# Hand edits are changes the person makes between Claude's turns. The Stop hook writes a snapshot of
-# the working tree when Claude's turn ends; the next prompt (or session start) compares the tree with
-# it and logs each changed file once per stage as a hand_edit event. Whatever Claude writes during its
-# turn, by any tool, is never counted.
+# Hand edits are files changed outside Claude's work: between Claude's turns, by the person. The Stop
+# hook writes a snapshot of the working tree when Claude's turn ends, and a subagent's hand-back
+# renews it (what changed meanwhile is that subagent's work). The person's next message (or a session
+# start) compares the tree with the snapshot and logs each changed file once per stage as a hand_edit
+# event. Whatever Claude or its subagents write, by any tool, is not counted, with one gap: a
+# background subagent's change that lands while the person is typing counts when they send.
 
 # dirty_files: files that differ from HEAD (changed, deleted, untracked), one per line, minus .sf-adsd/.
 dirty_files() {
@@ -91,6 +93,49 @@ tokens_main() {
          "Total: input \(.total.input_tokens), output \(.total.output_tokens), cache write \(.total.cache_creation_input_tokens), cache read \(.total.cache_read_input_tokens) (\(.transcripts) transcripts)"' "$LOG_DIR/tokens.json"
 }
 
+# jq: prompt_kind, the same rule as the prompt hook's prompt_kind; null for the person's own words.
+JQ_PROMPT_KIND='
+  def prompt_kind(p):
+    if (p | test("^<(~?agent-message|task-notification|side-sessions-event|ci-monitor-event)")) then "agent"
+    elif (p | test("^<bash-(input|stdout|stderr)>")) then "shell"
+    else null end;'
+
+# jq: ac_latest, the latest ac_result for each criterion (a re-check after a bug fix replaces the first
+# result). Events without an "ac" id are each kept.
+JQ_AC_LATEST='
+  def ac_latest:
+    map(select(.type == "ac_result"))
+    | reduce to_entries[] as $e ({}; .[if ($e.value.ac // "") != "" then "\($e.value.story)|\($e.value.ac)" else "#\($e.key)" end] = $e.value)
+    | [.[]];'
+
+# ac_main: acceptance-criteria counts from the run log's ac_result events, never from an agent's prose.
+ac_main() {
+  require_run_folder; require_state
+  local log="$LOG_DIR/run.jsonl"
+  [[ -f "$log" ]] || : > "$log"
+  jq -rs "$JQ_AC_LATEST"'
+    ac_latest as $ac
+    | "pass \($ac | map(select(.result == "pass")) | length), fail \($ac | map(select(.result == "fail")) | length), needs-person \($ac | map(select(.result == "needs-person")) | length) (\($ac | length) criteria)",
+      ($ac[] | select(.result != "pass") | "\(.result): \(.story // "?") \(.ac // "?")")' "$log"
+}
+
+# test_classes_main [--comma]: Apex test classes (@isTest) added or changed since the build stage
+# started, committed or not; one per line, or comma-separated for --tests.
+test_classes_main() {
+  require_run_folder; require_state
+  local sep=$'\n' base f names=()
+  [[ "${1:-}" == --comma ]] && sep=,
+  base="$(jq -r '.stages.build.base_sha // empty' "$STATE_FILE")"
+  [[ -n "$base" ]] || { echo "sf-adsd: the build stage has not started; no run test classes yet" >&2; exit 3; }
+  while IFS= read -r f; do
+    [[ -n "$f" && -f "$RUN_DIR/$f" ]] || continue
+    grep -qi '@istest' "$RUN_DIR/$f" && names+=("$(basename "$f" .cls)")
+  done < <({ git -C "$RUN_DIR" -c core.quotePath=false diff --name-only --diff-filter=AMR "$base" -- '*.cls'
+             git -C "$RUN_DIR" -c core.quotePath=false ls-files --others --exclude-standard -- '*.cls'; } 2>/dev/null | sort -u)
+  [[ ${#names[@]} -gt 0 ]] || return 0
+  (IFS="$sep"; printf '%s\n' "${names[*]}")
+}
+
 status_main() {
   require_run_folder; require_state
   local log="$LOG_DIR/run.jsonl" prompts="$LOG_DIR/prompts.jsonl"
@@ -101,19 +146,31 @@ status_main() {
     (.stages | to_entries[] | "  \(.key): \(.value.started_at) to \(.value.ended_at // "running")\(
       if .value.ended_at then ", \(((.value.ended_at | fromdateiso8601) - (.value.started_at | fromdateiso8601)) / 60 | floor) min" else "" end)\(
       if .value.result then " (\(.value.result))" else "" end)")' "$STATE_FILE"
-  jq -rs '"Human messages: " + (if length == 0 then "none" else (group_by(.kind) | map("\(.[0].kind): \(length)") | join(", ")) end)' "$prompts"
-  jq -rs '
+  # The kind is worked out again from the text, so logs written before 0.2.0 (which counted subagent
+  # hand-backs as steering) report correctly too.
+  jq -rs "$JQ_PROMPT_KIND"'
+    map(.kind = (prompt_kind(.prompt // "") // .kind))
+    | (map(select(.kind != "agent"))) as $human
+    | "Human messages: " + (if ($human | length) == 0 then "none" else ($human | group_by(.kind) | map("\(.[0].kind): \(length)") | join(", ")) end),
+      "Subagent hand-backs (not counted as human messages): \(map(select(.kind == "agent")) | length)"' "$prompts"
+  jq -rs --slurpfile state "$STATE_FILE" "$JQ_AC_LATEST"'
     def count(t): map(select(.type == t)) | length;
+    def names: if length == 0 then "all pass" else "failing: " + join(", ") end;
     . as $all
     | "Questions asked by Claude: \(count("question"))",
       "Gate rounds: " + ([1,2,3] | map(. as $g | "gate\($g)=\($all | map(select(.type == "gate" and .gate == $g)) | length)") | join(" ")),
       "Failed deploys: \(count("deploy_failed"))",
-      "Hand edits: \(map(select(.type == "hand_edit")) | unique_by([.file, .in_stage]) | length)",
-      ( map(select(.type == "ac_result")) as $ac
-        | "AC: pass \($ac | map(select(.result == "pass")) | length), fail \($ac | map(select(.result == "fail")) | length), needs-person \($ac | map(select(.result == "needs-person")) | length)"),
+      "Hand edits (files changed outside Claude'"'"'s work): \(map(select(.type == "hand_edit")) | unique_by([.file, .in_stage]) | length)",
+      ( ac_latest as $ac
+        | "AC (latest result per criterion): pass \($ac | map(select(.result == "pass")) | length), fail \($ac | map(select(.result == "fail")) | length), needs-person \($ac | map(select(.result == "needs-person")) | length)"),
       "Defects: " + (map(select(.type == "defect")) | if length == 0 then "none" else (group_by(.severity) | map("\(.[0].severity) \(length)") | join(", ")) end),
-      "Tests: " + (map(select(.type == "tests")) | if length == 0 then "not run" else (last | "\(.outcome), coverage \(.coverage), existing tests pass: \(.existing_tests_pass)") end),
-      "Deploy check: " + (map(select(.type == "deploy_check")) | if length == 0 then "not run" else (last | "\(.outcome) on \(.org)\(if .clean_org == false then " (not a clean-org check)" else "" end)") end),
+      "Tests: " + (map(select(.type == "tests")) | if length == 0 then "not run" else (last
+        | if has("failed_run") or has("failed_existing") then
+            "\(.outcome), coverage \(.coverage); this run'"'"'s tests: \((.failed_run // []) | names)\(if .run_tests then " (\(.run_tests))" else "" end); tests from before the run: \((.failed_existing // []) | names)"
+            + (if (.outcome | ascii_downcase) != "passed" and ((.failed_run // []) | length) == 0 then " (only older tests fail)" else "" end)
+          else "\(.outcome), coverage \(.coverage), existing tests pass: \(.existing_tests_pass)" end) end),
+      "Release test level: " + ($state[0].release_tests // null | if . == null then "RunLocalTests (default)" else "\(.level)\(if (.tests // []) | length > 0 then " (\(.tests | join(", ")))" elif .level == "RunSpecifiedTests" then " (the run'"'"'s own test classes)" else "" end)\(if (.reason // "") != "" then ": \(.reason)" else "" end)" end),
+      "Deploy check: " + (map(select(.type == "deploy_check")) | if length == 0 then "not run" else (last | "\(.outcome) on \(.org)\(if .test_level then ", \(.test_level)" else "" end)\(if .clean_org == false then " (not a clean-org check)" else "" end)") end),
       "PR: " + (map(select(.type == "pr")) | if length == 0 then "none" else (last | .url) end)' "$log"
   if [[ -f "$LOG_DIR/tokens.json" ]]; then
     jq -r '"Claude tokens: input \(.total.input_tokens), output \(.total.output_tokens), cache write \(.total.cache_creation_input_tokens), cache read \(.total.cache_read_input_tokens)"' "$LOG_DIR/tokens.json"

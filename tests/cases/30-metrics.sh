@@ -47,14 +47,72 @@ check "tokens give a total" '[[ "$(jq -r .total.output_tokens "$TOK")" == 157 ]]
   "$CLI" state event tests '{"outcome":"Passed","coverage":"87%","existing_tests_pass":true}'
   "$CLI" state stage-end build done ) >/dev/null
 run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
-expect "status shows the model and plugin version" 0 "plugin 0.1.0, model test-model"
+expect "status shows the model and plugin version" 0 "plugin $(jq -r .version "$PLUGIN/.claude-plugin/plugin.json"), model test-model"
 expect "status counts human messages by kind" 0 "steering: 6"
 expect "status counts gate messages" 0 "gate: 2"
 expect "status counts gate rounds" 0 "Gate rounds: gate1=2 gate2=0 gate3=0"
 expect "status counts failed deploys" 0 "Failed deploys: 1"
-expect "status counts hand edits" 0 "Hand edits: 4"
-expect "status sums AC results" 0 "AC: pass 3, fail 1, needs-person 1"
+expect "status counts hand edits" 0 "Hand edits (files changed outside Claude's work): 4"
+expect "status sums AC results" 0 "AC (latest result per criterion): pass 3, fail 1, needs-person 1"
 expect "status lists defects by severity" 0 "Defects: high 1"
 expect "status shows the last test run" 0 "Tests: Passed, coverage 87%, existing tests pass: true"
 expect "status shows the stage times" 0 "build"
 expect "status shows token totals" 0 "output 157"
+expect "status shows the default release test level" 0 "Release test level: RunLocalTests (default)"
+
+# Subagent hand-backs and shell commands are not the person's words.
+new_run_folder
+( cd "$RUN" && "$CLI" state init --model m >/dev/null && "$CLI" state stage-start build >/dev/null )
+P="$RUN/.sf-adsd/log/prompts.jsonl"
+say() { jq -nc --arg cwd "$RUN" --arg p "$1" '{session_id: "s1", cwd: $cwd, prompt: $p}' | "$CLI" hook prompt; }
+HE() { jq -r 'select(.type == "hand_edit") | .file' "$RUN/.sf-adsd/log/run.jsonl" | sort | tr "\n" "|"; }
+say "build it"; hk stop
+# A background subagent writes and commits after Claude's turn ended, then hands back.
+mkdir -p "$RUN/force-app/objects"; echo "<x/>" > "$RUN/force-app/objects/Loan.xml"
+git -C "$RUN" add -A; git -C "$RUN" commit -qm "PRAC-1: loan object"
+echo "retrieved, uncommitted" > "$RUN/force-app/objects/Account.xml"
+( cd "$RUN" && "$CLI" state await question "Which field?" )
+say $'<agent-message from="a123">\n[Subagent hand-back] done'
+check "a subagent hand-back is kind agent" '[[ "$(tail -1 "$P" | jq -r .kind)" == agent ]]'
+check "a subagent hand-back does not answer a pending question" '[[ "$(jq -r .pending.kind "$RUN/.sf-adsd/state.json")" == question ]]'
+check "a subagent's files are not hand edits" '[[ -z "$(HE)" ]]'
+say "<bash-input>git status</bash-input>"
+check "a shell command is kind shell" '[[ "$(tail -1 "$P" | jq -r .kind)" == shell ]]'
+check "a shell command does not answer a pending question" '[[ "$(jq -r .pending.kind "$RUN/.sf-adsd/state.json")" == question ]]'
+say "Status__c"
+check "the person's reply is still the answer" '[[ "$(tail -1 "$P" | jq -r .kind)" == answer ]]'
+hk stop
+echo "fixed by hand" >> "$RUN/force-app/objects/Loan.xml"
+say "I fixed the label"
+check "the person's own change is still a hand edit" '[[ "$(HE)" == "force-app/objects/Loan.xml|" ]]'
+# A log written before 0.2.0 filed hand-backs as steering: status works the kind out again.
+jq -nc '{kind: "steering", prompt: "<agent-message from=\"old\">\nreport"}' >> "$P"
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status leaves hand-backs out of human messages" 0 "Human messages: answer: 1, shell: 1, steering: 2"
+expect "status counts hand-backs apart" 0 "Subagent hand-backs (not counted as human messages): 2"
+
+# AC counts come from the events, the latest result per criterion.
+( cd "$RUN" && printf '%s\n' \
+    '{"type":"ac_result","story":"PRAC-1","ac":"AC-1","result":"pass"}' \
+    '{"type":"ac_result","story":"PRAC-1","ac":"AC-2","result":"fail"}' \
+    '{"type":"ac_result","story":"PRAC-2","ac":"AC-1","result":"needs-person"}' \
+    '{"type":"ac_result","story":"PRAC-1","ac":"AC-2","result":"pass"}' | "$CLI" state events >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" ac' _ "$RUN" "$CLI"
+expect "ac counts the latest result per criterion" 0 "pass 2, fail 0, needs-person 1 (3 criteria)"
+expect "ac lists the criteria that need a person" 0 "needs-person: PRAC-2 AC-1"
+
+# Tests: failures in this run's classes are told apart from older ones.
+( cd "$RUN" && "$CLI" state event tests '{"outcome":"Failed","coverage":"56%","run_tests":"9/9","failed_run":[],"failed_existing":["OldControllerTest"]}' >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status says only older tests fail" 0 "this run's tests: all pass (9/9); tests from before the run: failing: OldControllerTest (only older tests fail)"
+( cd "$RUN" && echo "Coral Cloud classes do not compile" | "$CLI" state test-level RunSpecifiedTests "LoanTest, LoanAccessTest" >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status shows the agreed release test level" 0 "Release test level: RunSpecifiedTests (LoanTest, LoanAccessTest): Coral Cloud classes do not compile"
+
+# test-classes: Apex test classes this run added or changed.
+C="$RUN/force-app/main/default/classes"
+printf '@isTest\nprivate class LoanTest {}\n' > "$C/LoanTest.cls"; echo "public class Loan {}" > "$C/Loan.cls"
+git -C "$RUN" add -A; git -C "$RUN" commit -qm "PRAC-1: classes"
+printf '@IsTest\nprivate class LoanAccessTest {}\n' > "$C/LoanAccessTest.cls"
+run /dev/null bash -c 'cd "$1" && "$2" test-classes --comma' _ "$RUN" "$CLI"
+expect "test-classes lists committed and new test classes" 0 "LoanAccessTest,LoanTest" "Loan,"

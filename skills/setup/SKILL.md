@@ -46,6 +46,7 @@ Ask one short question at a time, and show what you will write before writing it
 ## 5. Check and commit
 
 1. Run `<plugin>/scripts/sf-adsd preflight` and show the result. Fix what fails and run it again. An org login is `sf org login web --alias <alias>`, which the person runs themselves.
+   - The release pushes the run branch to `origin` and opens a pull request into `main`, so preflight checks that `origin` exists, is a GitHub repo, and has `main`. Tell the person now, not at the end of a run: with no `origin`, create the GitHub repo and add it (`git remote add origin <url>`); with an empty repo or no `main`, push `main` first (`git push -u origin main`). They run these themselves.
 2. Show `git diff --stat` and ask: "Commit these two files on <branch>?" Only on a yes, run `git add sf-adsd.json .claude/settings.json` and `git commit -m "Add delivery run settings"`. Do not push unless the person asks.
 
 ## 6. Tell the person what comes next

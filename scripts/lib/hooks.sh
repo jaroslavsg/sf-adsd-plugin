@@ -11,18 +11,33 @@ hook_context() {
   LOG_DIR="$RUN_DIR/.sf-adsd/log"
 }
 
+# prompt_kind <prompt>: "agent" for messages the harness writes into the session (a subagent's
+# hand-back, a background task's notice), "shell" for a shell command the person ran with "!",
+# "command" for a slash command, and "" for words the person typed.
+prompt_kind() {
+  case "$1" in
+    "<agent-message"*|"<~agent-message"*|"<task-notification"*|"<side-sessions-event"*|"<ci-monitor-event"*) echo agent ;;
+    "<bash-input>"*|"<bash-stdout>"*|"<bash-stderr>"*) echo shell ;;
+    /*) echo command ;;
+    *) echo "" ;;
+  esac
+}
+
 hook_prompt() {
   local input="$1" prompt kind pending stage
   prompt="$(jq -r '.prompt // empty' <<<"$input")"
   pending="$(jq -r '.pending.kind // empty' "$STATE_FILE" 2>/dev/null)"
   stage="$(current_stage)"
-  if [[ "$prompt" == /* ]]; then kind=command
-  else
+  kind="$(prompt_kind "$prompt")"
+  # Only the person's own words answer a pending gate or question.
+  if [[ -z "$kind" ]]; then
     case "$pending" in gate) kind=gate ;; question) kind=answer ;; *) kind=steering ;; esac
     [[ -n "$pending" ]] && json_update "$STATE_FILE" '.pending = null'
   fi
   ensure_state_dir
-  hand_edits_detect
+  # A subagent's hand-back ends Claude's work, not the person's: what changed since the last snapshot
+  # was written by that subagent, so the snapshot is renewed without counting hand edits.
+  if [[ "$kind" == agent ]]; then snapshot_take; else hand_edits_detect; fi
   append_jsonl "$LOG_DIR/prompts.jsonl" "$(jq -c --arg ts "$(now_utc)" --arg stage "$stage" --arg kind "$kind" \
     '{ts: $ts, session_id, prompt_id, transcript_path, stage: $stage, kind: $kind, prompt}' <<<"$input")"
 }
@@ -50,7 +65,9 @@ hook_session_start() {
     grep -qxF -- "$line" "$CLAUDE_ENV_FILE" 2>/dev/null || printf '%s\n' "$line" >> "$CLAUDE_ENV_FILE"
   fi
   printf '%s\n' "$cli" > "$RUN_DIR/.sf-adsd/cli-path"
-  if [[ -f "$STATE_FILE" ]]; then
+  if [[ -f "$STATE_FILE" && "$(current_stage)" == done ]]; then
+    msg="sf-adsd run folder. The last run ($(jq -r '.run_id // "?"' "$STATE_FILE")) is finished. Start a new one with /sf-adsd:deliver <business request>; its notes are archived first. sf-adsd CLI: $cli"
+  elif [[ -f "$STATE_FILE" ]]; then
     msg="sf-adsd run folder. Current stage: $(current_stage). Resume with /sf-adsd:deliver. sf-adsd CLI: $cli"
   else
     msg="sf-adsd run folder. No run yet. Start with /sf-adsd:deliver <business request>. sf-adsd CLI: $cli"

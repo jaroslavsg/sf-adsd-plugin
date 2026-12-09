@@ -32,6 +32,9 @@ run /dev/null bash -c 'jq -nc --arg cwd "$1" "{session_id: \"s2\", source: \"cle
 expect "session start announces the CLI path" 0 "$CLI"
 expect "session start names the current stage" 0 "refine"
 expect "session start says how to resume" 0 "/sf-adsd:deliver"
+( cd "$RUN" && "$CLI" state stage-start done >/dev/null )
+run /dev/null bash -c 'jq -nc --arg cwd "$1" "{session_id: \"s2\", source: \"clear\", cwd: \$cwd}" | "$2" hook session-start' _ "$RUN" "$CLI"
+expect "session start after a finished run says how to start a new one" 0 "is finished" "Resume with"
 check "session start writes the CLI path file" '[[ "$(cat "$RUN/.sf-adsd/cli-path")" == "$CLI" ]]'
 
 OUTSIDE="$TMP/not a run folder"; mkdir -p "$OUTSIDE"
