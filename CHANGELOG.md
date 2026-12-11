@@ -11,7 +11,8 @@ A delivery with story branches and pull requests, five approval gates and render
 - Diagrams are rendered by Kroki (`diagrams.renderer` in `sf-adsd.json`, default `https://kroki.io`); the source stays in a collapsible section. `perl` and `curl` are now needed (macOS has both).
 - After gates 3 and 4 the run pulls and does a sync deploy of the merged changes to the run org.
 - Run-folder permissions changed, which matters when runs are compared: new allow rules for `feature/`, `fix/` and `docs/` branches, `git pull --ff-only`, `git fetch` and `gh pr list`; new deny rules for force pushes and refspec pushes. The old `run/*` rules stay for folders prepared with 0.2.0.
-- Run files (`sf-adsd.json`, `.mcp.json`, an untracked `.claude/settings.json`) go in `.git/info/exclude` and are not committed. Preflight checks this, and that the integration branch exists locally and matches `origin`.
+- Run files (`sf-adsd.json`, `.mcp.json`, an untracked `.claude/settings.json`) go in `.git/info/exclude` and are not committed. Preflight checks this, and that the integration branch exists locally and is not ahead of `origin/<branch>`.
+- Upgrading a folder prepared with 0.2.0: it has `sf-adsd.json` and `.mcp.json` committed, which preflight now fails. Run setup again, or `git rm --cached sf-adsd.json .mcp.json`, commit, and add them to `.git/info/exclude`. A `confluence` key left in `sf-adsd.json` is ignored.
 - Known limitation: hand edits a developer pushes to an open pull request before a gate 3 "changes" rebuild of that story, or to a merged pull request whose story is rebuilt on `-2`, are not counted.
 - New CLI commands: `sf-adsd prs`, `sf-adsd pr-edits`, `sf-adsd diagram`, `sf-adsd state confluence`; `sf-adsd status` shows gate rounds 1 to 5, pull requests opened, dropped stories, sync deploys and the Jira history.
 

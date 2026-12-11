@@ -4,6 +4,8 @@ For the person who sets up a delivery run before someone else runs it.
 
 ## What must exist first
 
+The machine needs `jq`, `git`, `sf`, `gh`, `perl` and `curl` (macOS has `perl` and `curl`). Preflight does not check `perl` and `curl`: a missing one shows up when the run renders a diagram.
+
 The plugin creates none of these; each run has its own.
 
 | Item | Notes |
@@ -12,7 +14,7 @@ The plugin creates none of these; each run has its own.
 | A deploy-check org | A fresh org with the same starting configuration, used only for the final check-only deploy. Optional: without it the check runs on the run's org and is reported as "not a clean-org check" |
 | A Jira project | Its key; the project's workflow should have To Do, In Progress, a review status and Done |
 | An Atlassian user for the run | With access to this Jira project and the Confluence space only: Claude sees everything the signed-in user sees |
-| The project repo | Cloned, on the integration branch (for example `develop`, never `main`), which exists on `origin` and is fetched and up to date with `origin/<branch>`; with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo, which already has `main` (an empty repo cannot take the pull request) |
+| The project repo | Cloned, on the integration branch (for example `develop`, never `main`), which exists on `origin`, is fetched, and is not ahead of `origin/<branch>` (if it is behind, `git pull --ff-only`); with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo and must have the integration branch (the story pull requests go into it) |
 | GitHub CLI | Logged in (`gh auth login`), to open and read the story pull requests |
 
 ## Set up the run folder
@@ -28,6 +30,10 @@ The plugin creates none of these; each run has its own.
 4. Restart Claude Code in the folder, type `/mcp`, choose `atlassian` and sign in as the run's Atlassian user.
 
 Hand the folder over. `sf-adsd.json`, `.mcp.json` and an untracked `.claude/settings.json` are excluded from git, not committed. The person running the delivery starts with `/sf-adsd:deliver <business request>`.
+
+## Folders prepared with 0.2.0
+
+Such a folder has `sf-adsd.json` and `.mcp.json` committed, which preflight now fails. Run `/sf-adsd:setup` again, or run `git rm --cached sf-adsd.json .mcp.json`, commit, and add both files to `.git/info/exclude`. A `confluence` key left in `sf-adsd.json` is ignored: the run asks for the space at its start.
 
 ## After the run
 
