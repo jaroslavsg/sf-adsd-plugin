@@ -39,3 +39,8 @@ T="$PLUGIN/templates/confluence/technical-design.md"
 for t in "erDiagram" "Data model" "depends on" "components" "adds nothing"; do
   check "the design template contains: $t" 'grep -qF -- "$t" "$T"'
 done
+# Access to what user stories create goes in the pages story; the data-model story holds object and field access only.
+check "the architect puts user-story component access in the pages story" 'grep -qF "Apex class access" "$A" && grep -qF "object and field access only" "$A"'
+check "the architect moves a shared permission set to the pages story" 'grep -qF "a permission set goes to the pages story, never the data-model story" "$A"'
+check "the architect lists permission-set files in components" 'grep -qF "every permission-set file" "$A"'
+check "the design template puts user-story component access in the pages story" 'grep -qF "Apex class access" "$T" && grep -qF "object and field access only" "$T"'
