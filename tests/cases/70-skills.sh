@@ -81,7 +81,7 @@ check "qa opens gate 4, not gate 3" 'grep -qF "Open gate 4" "$Q" && ! grep -qF "
 check "fix branches update an open fix PR in place" 'grep -qF "git push origin fix/<key>" "$B" && grep -qF "only after MERGED or CLOSED" "$B"'
 check "qa passes the open fix PRs to the reviewer and QA" 'grep -qF "open fix PRs" "$Q" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-qa.md"'
 # Ruling Q: a bug fix stacks on its story's open fix branch.
-check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c fix/<bug key> <open fix branch>" "$B" && grep -qF "Merge after #<n>" "$B"'
+check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c <fix branch> <open fix branch>" "$B" && grep -qF "Merge after #<n>" "$B"'
 check "qa finds a docs PR on GitHub before creating one" 'grep -qF "gh pr list --head docs/<EPIC> --state all" "$Q"'
 check "run-log branch filters tolerate events without a branch" '! grep -qF "(.branch | startswith" "$B" "$Q" && grep -qF "(.branch // \"\" | startswith(\"fix/\"))" "$B"'
 check "release records its question when nothing changed under force-app" 'grep -qF "nothing changed under \`force-app\`" "$R" && grep -F "nothing changed under" "$R" | grep -qF "sf-adsd state await question" && grep -F "nothing changed under" "$R" | grep -qF "all of \`force-app\`"'
@@ -96,8 +96,20 @@ check "a reopened gate 3 runs its steps from the start" '! grep -qF "steps 3 to 
 check "build checks force-app for tracked and untracked leftovers on every commit path" '! grep -qF "no changed tracked files" "$B" && [[ "$(grep -cF "git status --short -- force-app" "$B")" -ge 3 ]]'
 # One jq call finds a PR's branch, tolerating events without one.
 check "gate.md finds a PR's branch with one jq call" '! grep -qF "| tail -1" "$G" && grep -qF "jq -rs --arg u" "$G" && grep -qF ".branch // \"\"" "$G"'
-# A failed deploy check starts a fix round (Ruling F) with fix/<story key> branches.
-check "release starts a fix round on fix/<story key> branches after a failed deploy check" 'grep -qF "fix/<story key>" "$R" && grep -qF "build → gate 3 → qa → gate 4 → release → gate 5" "$R" && ! grep -qF "then \`/sf-adsd:qa\`)" "$R"'
+# A failed deploy check goes to gate 5 first: a person sees the errors before any fix round (Ruling F) starts on fix/<story key> branches.
+F="$(grep -F "failed for any other reason" "$R")"
+check "a failed deploy check ends the release as done and starts no fix round itself" '! grep -qF "stage-end release failed" "$R" && ! grep -qF "and start a fix round" "$R" && grep -qF "do not fix anything" <<<"$F"'
+check "a failed deploy check opens gate 5 with the result, its errors and what changes and ok do" 'grep -qF "**FAILED**" <<<"$F" && grep -qF "top errors in plain words" <<<"$F" && grep -qF "fix/<story key>" <<<"$F" && grep -qF "build → gate 3 → qa → gate 4 → release → gate 5" <<<"$F" && grep -qF "accepts the result as it is" <<<"$F"'
+check "gate 5 shows a failed deploy check and what changes and ok do" 'grep -F "| 5 |" "$G" | grep -qF "FAILED" && grep -F "| 5 |" "$G" | grep -qF "accepts the result as it is"'
+check "a gate 5 fix round uses the build Start case for deploy-check errors and names errors no story owns" 'grep -F "  - gate 5:" "$G" | grep -qF "failed deploy check" && grep -F "  - gate 5:" "$G" | grep -qF "touch no story'"'"'s components" && sed -n "/^## Start/,/^## Each story/p" "$B" | grep -qF "touch no story'"'"'s components"'
 check "build lists a failed deploy check among its Start cases" 'sed -n "/^## Start/,/^## Each story/p" "$B" | grep -qF "failed deploy check"'
 # Ruling Q: a bug fix stacks on the story's latest open fix branch, whatever its key.
 check "a bug fix stacks on the story's latest open fix branch of any key" 'grep -qF "latest open fix branch" "$B" && grep -qF "of any key" "$B"'
+# Ruling Q, extended: the story's other bugs come from the run log's defect events (qa.md is written only after the fixes).
+check "a bug fix finds the story's other bugs in the run log's defect events, not qa.md" 'grep -qF "select(.type == \"defect\" and .story == \$s)" "$B" && ! sed -n "/^## Fix branches/,/^## End/p" "$B" | grep -qF "qa.md"'
+# A rebuild after a dropped dependency reads feature/<KEY>-2 in "Each story", so the resume check does not find the old PR.
+check "a rebuild after a dropped dependency reads the -2 branch wherever Each story says feature/<KEY>" 'grep -F "**Depends on a dropped story**" "$B" | grep -qF "wherever"'
+# Fix branches push, open the PR and log the event on the actual branch (fix/<key>-2 when that is the branch).
+FB="$(sed -n "/^## Fix branches/,/^## End/p" "$B")"
+check "fix branches push, open the PR and log on the actual branch" 'grep -qF "git push -u origin <fix branch>" <<<"$FB" && grep -qF -- "--head <fix branch>" <<<"$FB" && grep -qF "\"branch\":\"<fix branch>\"" <<<"$FB" && ! grep -qF -e "git push -u origin fix/<key>" -e "\"branch\":\"fix/<key>\"" -e "--head fix/<key>" <<<"$FB"'
+check "gate.md has no chained git commands" '! grep -qF "&&" "$G"'

@@ -34,7 +34,7 @@ At gates 3 and 4 the last line is: Reply **ok** once you have merged them, or sa
 | 2 | the technical design | each configuration-or-code choice has a reason that makes sense; nothing existing breaks; the test plan covers every story; the build order and branch plan: the data model and access story first, the pages and layouts story last, and which stories stack on which | the design page |
 | 3 | one pull request per story, merged by the developer | list each PR from `sf-adsd prs build` in the build order of `.sf-adsd/design.md` (number, story, stacked on what): the data model story first, then the user stories, then the pages story. Ask them to review and merge in that order with **Create a merge commit** (squash or rebase would repeat an earlier story's changes in the stacked PRs); conflicts are theirs to resolve in GitHub; closing a PR without merging drops its story | the PRs, the Jira epic |
 | 4 | the review and QA results, and the fix and docs PRs, merged by the developer | the QA results; each criterion marked "needs a person", with the steps to check it in the org; the "how it works" page; each fix and docs PR from `sf-adsd prs qa`, merged with **Create a merge commit** | the PRs, the Jira epic, both pages |
-| 5 | the deploy check | the check-only deploy result, its org and test level ("not a clean-org check" when it ran on the run org); the run's totals (`sf-adsd status`); "ok" ends the run. The next step is for people to promote the integration branch to `main` themselves (the run opens no pull request into `main`) | the Jira epic, both pages |
+| 5 | the deploy check | the check-only deploy result, its org and test level ("not a clean-org check" when it ran on the run org); when it FAILED, the top errors in plain words, and that **changes** starts a fix round on `fix/<story key>` branches while **ok** accepts the result as it is; the run's totals (`sf-adsd status`); "ok" ends the run. The next step is for people to promote the integration branch to `main` themselves (the run opens no pull request into `main`) | the Jira epic, both pages |
 
 ## Release test level
 
@@ -64,7 +64,7 @@ The person's words are already in the run log (the prompt hook records every mes
 - Anything else that asks for a change: `sf-adsd state gate <N> changes`, then, with the person's words unchanged as the change request:
   - gate 1: `/sf-adsd:refine`; gate 2: `/sf-adsd:design`; gate 4: `/sf-adsd:qa`.
   - gate 3: the build stage again (`/sf-adsd:build` with the named story keys; it runs `sf-adsd state stage-start build`) on the stories' existing branches: its push updates their PRs.
-  - gate 5: a fix round: build (`/sf-adsd:build` for the named problems, on `fix/` branches) → gate 3 → qa → gate 4 → release → gate 5.
+  - gate 5: a fix round: build (`/sf-adsd:build` for the named problems, on `fix/` branches) → gate 3 → qa → gate 4 → release → gate 5. After a failed deploy check, pass the build the check's errors with the person's words: its Start case for a failed deploy check fixes them on one `fix/<story key>` branch for each story the errors touch. Errors that touch no story's components (org setup, a licence, org-wide coverage) are named to the person as needing a change outside the stories; no story is guessed for them.
 
   The stage ends by opening its gate again: the new round is counted.
 - A question about the work: answer it briefly, run `sf-adsd state await gate` again, and ask for ok or changes.
@@ -80,7 +80,7 @@ Gate 3 checks the build PRs (`build` below), gate 4 the fix and docs PRs (`qa`).
    - Stories to rebuild: `sf-adsd state gate 3 changes`, then the build stage for them (`/sf-adsd:build` with their keys). Whatever their PR state, each goes on a new branch `feature/<KEY>-2` (then `-3`) from its base without the dropped story (normally the integration branch; a dependant of another rebuilt story stacks on that story's new branch), with a new PR whose body names the PR it replaces. List the old PRs the developer must close without merging (number and story), since their branches carry the dropped story's commits. The build stage ends by opening gate 3 again, which runs its steps from the start.
    - A closed `fix/` or `docs/` PR leaves its bug, finding or docs update open: say so, add it to the open items in `.sf-adsd/qa.md` if it is not there yet, and list it under "Open" at this gate. It stays listed until a later "changes" round fixes it again on `fix/<key>-2`, whose PR replaces the closed one.
 3. Then, if `sf-adsd prs` exits 1: tell the person which PRs are still open and which show a conflict (conflicts are theirs to resolve in GitHub), run `sf-adsd state await gate`, and wait. No `sf-adsd state gate` call: this is not a new round.
-4. `git switch <git.branch> && git pull --ff-only`.
+4. Run these as separate commands: `git switch <git.branch>`, then `git pull --ff-only`.
 5. `sf-adsd pr-edits build` (or `qa`): it logs the developer's own commits on merged PRs as hand edits.
    - Exit 1 (commits not in the local repo): `git fetch origin` and run it once more. If it still fails, tell the person the hand edits on that PR could not be counted (most likely it was not merged with a merge commit) and go on.
    - Exit 3: as for `sf-adsd prs` exit 3 in step 1.
