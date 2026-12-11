@@ -70,7 +70,7 @@ Run each stage by invoking its skill. When a stage ends, go straight to the next
 1. `sf-adsd state stage-start setup`.
 2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`; the `origin` remote, the integration branch on it, and a local integration branch that matches `origin` must be fixed now, because every story branch starts from it and every pull request goes into it), wait, and run it again.
 3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `getVisibleJiraProjects` shows `jira.projectKey`. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
-4. The Confluence space. If `sf-adsd state get .confluence.parent_page_id` already prints an id (setup is being resumed), skip to step 6. Otherwise look for the space the previous run in this folder used: `cat .sf-adsd/archive/*/state.json 2>/dev/null | jq -r '.confluence.space // empty' | tail -1`. Ask, as a question (record it with `sf-adsd state await question` first):
+4. The Confluence space. If `sf-adsd state get .confluence.parent_page_id` already prints an id (setup is being resumed), skip to step 6. Otherwise look for the space the previous run in this folder used: find `.sf-adsd/archive/*/state.json` with the Glob tool, and read the one with the newest run id (the folder names sort by time) with the Read tool; its `confluence.space` is the suggestion. Ask, as a question (record it with `sf-adsd state await question` first):
 
    > Which Confluence space should this run's pages go to? Reply with its key<, or **ok** for `<previous key>`, the space the last run used>.
 

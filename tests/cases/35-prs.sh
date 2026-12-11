@@ -119,3 +119,33 @@ expect "prs exits 3 on a corrupt run log" 3 "cannot read the run log"
 cli "$CLI" pr-edits build
 expect "pr-edits exits 3 on a corrupt run log" 3 "cannot read the run log"
 export FAKE_GH_SCENARIO=/dev/null
+
+# Dropped stories are left out of prs and pr-edits; a story rebuilt on feature/<KEY>-2 replaces its old branch.
+new_run_folder
+LOG="$RUN/.sf-adsd/log/run.jsonl"
+bash -c 'cd "$1" && "$2" state init --model m' _ "$RUN" "$CLI" >/dev/null
+st build
+ev PRAC-2 "$U2" feature/PRAC-2 "$SHA_A"
+ev PRAC-3 "$U5" feature/PRAC-3 "$SHA_A"
+ev PRAC-8 "$U6" feature/PRAC-8 "$SHA_A"
+scenario MERGED "$SHA_A" CLOSED UNKNOWN
+cli "$CLI" prs build
+expect "an open PR of a story not dropped makes prs exit 1" 1 "OPEN PRAC-3 $U5"
+drop() { bash -c 'cd "$1" && "$2" state event story_dropped "$3"' _ "$RUN" "$CLI" "{\"story\":\"$1\",\"gate\":3}"; }
+drop PRAC-3; drop PRAC-8
+cli "$CLI" prs build
+expect "a dropped story's open PR is not listed and does not make prs exit 1" 0 "MERGED PRAC-2 $U2" "PRAC-3"
+scenario OPEN "$SHA_A" CLOSED UNKNOWN
+cli "$CLI" pr-edits build
+expect "pr-edits leaves out a dropped story" 0 "" "$U6"
+scenario MERGED "$SHA_A" CLOSED UNKNOWN
+ev PRAC-4 "$U3" feature/PRAC-4 "$SHA_A"
+cli "$CLI" prs build
+expect "a closed story PR is listed" 0 "CLOSED PRAC-4 $U3"
+ev PRAC-4 "$U4" feature/PRAC-4-2 "$SHA_A"
+cli "$CLI" prs build
+expect "a story rebuilt on feature/<KEY>-2 replaces its closed PR" 0 "MERGED PRAC-4 $U4" "$U3"
+ev PRAC-4 "$U2" fix/PRAC-4 "$SHA_A"
+cli "$CLI" prs build
+expect "a fix branch of the same story is still listed" 0 "MERGED PRAC-4 $U2"
+export FAKE_GH_SCENARIO=/dev/null
