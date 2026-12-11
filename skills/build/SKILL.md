@@ -8,7 +8,7 @@ argument-hint: "[story keys to rebuild, or bug and finding keys to fix]"
 
 `sf-adsd` is the plugin's CLI and `sf-adsd root` prints its folder (see the deliver skill); run from the run folder. Read `sf-adsd.json` for the config. `git.branch` is the integration branch: every story is built on its own branch and reaches the integration branch only through a pull request that the developer merges at gate 3. Never merge a PR and never push the integration branch.
 
-The run log is `.sf-adsd/log/run.jsonl`. A story's latest PR and its branch: `jq -rs --arg s '<KEY>' '[.[] | select(.type == "pr" and .story == $s and (.branch | startswith("feature/")))] | last // empty | "\(.url) \(.branch)"' .sf-adsd/log/run.jsonl`. Its state: `gh pr view <url> --json state --jq .state`. A story is dropped when the log has a `story_dropped` event for it.
+The run log is `.sf-adsd/log/run.jsonl`. A story's latest PR and its branch: `jq -rs --arg s '<KEY>' '[.[] | select(.type == "pr" and .story == $s and (.branch // "" | startswith("feature/")))] | last // empty | "\(.url) \(.branch)"' .sf-adsd/log/run.jsonl`. Its state: `gh pr view <url> --json state --jq .state`. A story is dropped when the log has a `story_dropped` event for it.
 
 ## Start
 
@@ -70,13 +70,15 @@ For each named story, in build order, with the change request word for word, fin
 
 ## Fix branches
 
-For bugs and review findings (a gate 5 fix round, or the qa stage) and for a failed sync deploy at gate 3 or 4. One branch per key, from the integration branch:
+For bugs and review findings (a gate 5 fix round, or the qa stage) and for a failed sync deploy at gate 3 or 4. One branch per key, from the integration branch (a bug fix may stack on its story's open fix branch):
 
-1. `<key>` is the bug key for a bug, and the story key for a review finding or a failed sync deploy. The branch is `fix/<key>`; when the run log already has a `pr` event with that branch, use `fix/<key>-2` (then `-3`).
-2. `git switch <git.branch>`, `git pull --ff-only`, `git switch -c fix/<key> <git.branch>`.
+1. `<key>` is the bug key for a bug, and the story key for a review finding or a failed sync deploy. The key's latest fix PR and its branch: `jq -rs --arg k '<key>' '[.[] | select(.type == "pr" and .story == $k and (.branch // "" | startswith("fix/")))] | last // empty | "\(.url) \(.branch)"' .sf-adsd/log/run.jsonl`, its state `gh pr view <url> --json state --jq .state`.
+   - **OPEN:** fix it on that PR, so it updates instead of being repeated. `git switch <its branch>` and `git pull --ff-only` (it takes in commits the developer pushed to the PR). Dispatch the developer agent as in step 3 below; it commits on the branch. `git push origin fix/<key>` (or the `-2` branch the PR is on), `git log -1 --format=%H <its branch>`, and log a new `pr` event with the same story, URL, branch and base and the new `head_sha` (step 5). No new PR: go on with step 6.
+   - **None:** the branch is `fix/<key>`. **MERGED or CLOSED:** `fix/<key>-2` (`-3` when `-2` is in the run log): a `-N` branch only after MERGED or CLOSED.
+2. **The base.** `git switch <git.branch>` and `git pull --ff-only`. The base is `<git.branch>`, except for a bug whose story has an OPEN fix PR (the story key's latest fix PR, found as in step 1): the bug fix stacks on that branch, so its deploy to the run org keeps the story's other fix. Create the branch: `git switch -c fix/<key> <git.branch>`, or for a stacked bug fix `git switch -c fix/<bug key> fix/<story key>` (the story's fix branch, `-2` if the PR is on one). If the branch already exists (a fix that stopped part-way), `git switch fix/<key>` instead.
 3. Dispatch the developer agent for the story's layer, as in step 3 above, with the bug, the findings for that story or the deploy errors; it commits on the branch. One key at a time. Record its events as in step 4.
-4. `git push -u origin fix/<key>`, `git log -1 --format=%H fix/<key>`, then `gh pr create --base <git.branch> --head fix/<key>` with the title `<key>: <what was fixed>` and a body as in step 6: the Jira link of the bug or story, what was fixed, how it was tested.
-5. `sf-adsd state event pr '{"story":"<key>","url":"<url>","branch":"fix/<key>","base":"<git.branch>","head_sha":"<sha>"}'`: `story` holds the bug or finding key.
+4. `git push -u origin fix/<key>`, `git log -1 --format=%H fix/<key>`, then `gh pr create --base <git.branch> --head fix/<key>` with the title `<key>: fix <what was fixed, in a few words>` and a body as in step 6: the Jira link of the bug or story, what was fixed, how it was tested, and for a stacked bug fix `Merge after #<n>` (the number at the end of the story's fix PR URL).
+5. `sf-adsd state event pr '{"story":"<key>","url":"<url>","branch":"fix/<key>","base":"<base branch>","head_sha":"<sha>"}'`: `story` holds the bug or finding key, `base` the branch from step 2.
 6. Called from qa or a gate for fix branches only: `git switch <git.branch>` and return to the caller with the PR links. Do not run "End": no build stage was started, and the caller goes on with its own stage or gate.
 
 ## End

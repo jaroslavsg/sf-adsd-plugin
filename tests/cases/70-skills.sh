@@ -64,3 +64,10 @@ for t in "fix/" "docs/" "story_dropped" "gate4" "Fix branches" "git switch -c do
 done
 check "no qa file opens a PR into main or names a run/ branch" '! grep -qF -e "--base main" -e "run/" "$Q" "$PLUGIN/agents/sf-reviewer.md" "$PLUGIN/agents/sf-qa.md" "$PLUGIN/agents/sf-tech-writer.md"'
 check "qa opens gate 4, not gate 3" 'grep -qF "Open gate 4" "$Q" && ! grep -qF "Open gate 3" "$Q"'
+# Ruling P: an OPEN fix PR is updated in place; qa passes the open fix PRs on, so their findings are not fixed twice.
+check "fix branches update an open fix PR in place" 'grep -qF "git push origin fix/<key>" "$B" && grep -qF "only after MERGED or CLOSED" "$B"'
+check "qa passes the open fix PRs to the reviewer and QA" 'grep -qF "open fix PRs" "$Q" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-qa.md"'
+# Ruling Q: a bug fix stacks on its story's open fix branch.
+check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c fix/<bug key> fix/<story key>" "$B" && grep -qF "Merge after #<n>" "$B"'
+check "qa finds a docs PR on GitHub before creating one" 'grep -qF "gh pr list --head docs/<EPIC> --state all" "$Q"'
+check "run-log branch filters tolerate events without a branch" '! grep -qF "(.branch | startswith" "$B" "$Q" && grep -qF "(.branch // \"\" | startswith(\"fix/\"))" "$B"'
