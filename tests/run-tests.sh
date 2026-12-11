@@ -35,17 +35,18 @@ check() { # check <name> <shell condition...>: passes when the condition holds
   if eval "$*"; then pass "$name"; else failed "$name" "condition failed: $*"; fi
 }
 
-# new_run_folder: a fresh run folder (path with spaces) holding a git repo on run/test and a valid sf-adsd.json.
+# new_run_folder: a fresh run folder (path with spaces) holding a git repo on run/test and a valid sf-adsd.json (kept out of git via .git/info/exclude).
 # Sets RUN to its path.
 new_run_folder() {
   RUN="$TMP/run folder with spaces"
   rm -rf "$RUN"; mkdir -p "$RUN/force-app/main/default/classes"
   cat > "$RUN/sf-adsd.json" <<'JSON'
-{"orgAlias":"practice-org","deployCheckOrgAlias":"practice-check","jira":{"site":"example.atlassian.net","projectKey":"PRAC"},"confluence":{"spaceKey":"PRAC"},"git":{"branch":"run/test"}}
+{"orgAlias":"practice-org","deployCheckOrgAlias":"practice-check","jira":{"site":"example.atlassian.net","projectKey":"PRAC"},"git":{"branch":"run/test"}}
 JSON
   git -C "$RUN" init -q -b run/test
+  printf '%s\n' "sf-adsd.json" ".mcp.json" >> "$RUN/.git/info/exclude"
   echo "# project" > "$RUN/README.md"
-  git -C "$RUN" add -A && git -C "$RUN" commit -qm "Initial"
+  git -C "$RUN" add README.md && git -C "$RUN" commit -qm "Initial"
 }
 
 for section in "$PLUGIN"/tests/cases/${1:-*}.sh; do

@@ -18,7 +18,7 @@ preflight_main() {
     pf FAIL "config sf-adsd.json is not valid JSON" "$cfg"
     echo "Preflight FAILED"; exit 1
   fi
-  for key in orgAlias jira.site jira.projectKey confluence.spaceKey git.branch; do
+  for key in orgAlias jira.site jira.projectKey git.branch; do
     val="$(jq -r ".$key // empty" "$cfg")"
     if [[ -n "$val" ]]; then pf PASS "config $key" "$val"; else pf FAIL "config $key" "missing in sf-adsd.json"; fi
   done
@@ -39,6 +39,8 @@ preflight_main() {
   local gh_ok=false
   if gh auth status >/dev/null 2>&1; then pf PASS "gh login" "logged in"; gh_ok=true; else pf FAIL "gh login" "not logged in; run: gh auth login"; fi
   preflight_remote "$gh_ok"
+  preflight_local_branch
+  preflight_run_files
   if [[ $PF_FAILED == 0 ]]; then echo "Preflight PASSED"; else echo "Preflight FAILED"; exit 1; fi
 }
 
@@ -56,25 +58,61 @@ github_slug() {
   printf '%s\n' "$slug"
 }
 
-# preflight_remote <gh logged in: true|false>: the release pushes the run branch to origin and opens a
-# pull request into main, so origin must exist, be a GitHub repo, and already have main.
+# preflight_remote <gh logged in: true|false>: the run works on the integration branch (git.branch) and opens
+# pull requests into it, and never pushes it, so origin must exist, be a GitHub repo, and already have it.
 preflight_remote() {
-  local url slug
+  local url slug b
+  b="$(jq -r '.git.branch // empty' "$RUN_DIR/sf-adsd.json" 2>/dev/null)"
   if ! url="$(git -C "$RUN_DIR" remote get-url origin 2>/dev/null)" || [[ -z "$url" ]]; then
-    pf FAIL "git remote origin" "none; the release cannot push. Create the GitHub repo, then: git remote add origin <url> and git push -u origin main"
+    pf FAIL "git remote origin" "none; the run cannot open pull requests. Create the GitHub repo, then: git remote add origin <url> and git push -u origin ${b:-<branch>}"
     return 0
   fi
   if ! slug="$(github_slug "$url")"; then
-    pf FAIL "git remote origin" "$url is not a github.com repo; the release opens its pull request with gh"
+    pf FAIL "git remote origin" "$url is not a github.com repo; the run opens its pull requests with gh"
     return 0
   fi
   pf PASS "git remote origin" "$slug"
-  [[ "$1" == true ]] || { pf FAIL "GitHub base branch main" "not checked: gh is not logged in"; return 0; }
-  if gh api "repos/$slug/branches/main" --silent >/dev/null 2>&1; then
-    pf PASS "GitHub base branch main" "$slug has main"
+  [[ -n "$b" ]] || return 0
+  [[ "$1" == true ]] || { pf FAIL "GitHub integration branch $b" "not checked: gh is not logged in"; return 0; }
+  if gh api "repos/$slug/branches/$b" --silent >/dev/null 2>&1; then
+    pf PASS "GitHub integration branch $b" "$slug has $b"
   elif [[ "$(gh repo view "$slug" --json isEmpty --jq .isEmpty 2>/dev/null)" == true ]]; then
-    pf FAIL "GitHub base branch main" "$slug is empty; push main before the run: git push -u origin main"
+    pf FAIL "GitHub integration branch $b" "$slug is empty; push $b before the run: git push -u origin $b"
   else
-    pf FAIL "GitHub base branch main" "$slug has no main branch, or gh cannot read the repo; the pull request goes into main. Push it: git push -u origin main"
+    pf FAIL "GitHub integration branch $b" "$slug has no $b; push it before the run: git push -u origin $b"
   fi
+}
+
+# preflight_local_branch: the integration branch must not be ahead of origin (the run never pushes it).
+preflight_local_branch() {
+  local b n
+  b="$(jq -r '.git.branch // empty' "$RUN_DIR/sf-adsd.json" 2>/dev/null)"
+  [[ -n "$b" ]] || return 0
+  if ! git -C "$RUN_DIR" rev-parse --verify -q "refs/remotes/origin/$b" >/dev/null 2>&1; then
+    pf FAIL "local branch" "origin/$b not fetched; run: git fetch origin"
+    return 0
+  fi
+  n="$(git -C "$RUN_DIR" rev-list --count "origin/$b..$b" 2>/dev/null)"
+  if [[ -n "$n" && "$n" != 0 ]]; then
+    pf FAIL "local branch" "$b has $n commits not on origin/$b; push them or start from origin/$b"
+  else
+    pf PASS "local branch" "$b matches origin/$b"
+  fi
+}
+
+# preflight_run_files: the run's own files stay out of git so they never travel into pull requests.
+preflight_run_files() {
+  local f bad=0
+  for f in sf-adsd.json .mcp.json; do
+    if [[ -n "$(git -C "$RUN_DIR" ls-files -- "$f" 2>/dev/null)" ]]; then
+      pf FAIL "run files" "$f is committed; run files stay out of git: git rm --cached $f, commit, and let /sf-adsd:setup exclude it"
+      bad=1
+    fi
+  done
+  [[ $bad == 0 ]] && pf PASS "run files" "not in git"
+  if [[ -n "$(git -C "$RUN_DIR" ls-files -- .claude/settings.json 2>/dev/null)" ]] \
+     && ! git -C "$RUN_DIR" diff --quiet -- .claude/settings.json 2>/dev/null; then
+    pf WARN "run files" ".claude/settings.json is tracked and changed locally; never commit it in a story"
+  fi
+  return 0
 }
