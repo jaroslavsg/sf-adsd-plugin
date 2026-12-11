@@ -27,3 +27,15 @@ check "the analyst excludes the run's own issues from open work" 'grep -qF "(lab
 check "the analyst searches the run's Confluence space" 'grep -q "searchConfluenceUsingCql" "$PLUGIN/agents/sf-analyst.md"'
 check "the analyst returns a jira_history event" 'grep -q "jira_history" "$PLUGIN/agents/sf-analyst.md"'
 check "the customizations table has a Jira column" 'grep -qF "| Jira" "$PLUGIN/agents/sf-analyst.md"'
+# The architect adds the technical stories, a build order with components and dependencies, and rendered diagrams.
+A="$PLUGIN/agents/sf-architect.md"
+for t in "Technical:" "depends on" "components" "sf-adsd diagram" "parentId" "createJiraIssue" "getContentFormatGuide" "language-mermaid"; do
+  check "the architect contains: $t" 'grep -qF -- "$t" "$A"'
+done
+check "the architect's build order has the columns the gate and build rely on" 'grep -qF "key | layers | main object | components | depends on | design sections" "$A"'
+check "the architect finds its technical stories again on a re-run" 'grep -qF "summary ~ \"Technical:\"" "$A"'
+check "the architect no longer plans access as build step 1" '! grep -qF "Plan access first" "$A"'
+T="$PLUGIN/templates/confluence/technical-design.md"
+for t in "erDiagram" "Data model" "depends on" "components" "adds nothing"; do
+  check "the design template contains: $t" 'grep -qF -- "$t" "$T"'
+done

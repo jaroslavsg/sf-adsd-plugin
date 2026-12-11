@@ -44,3 +44,6 @@ check "refine renames the run's parent page after the epic" 'grep -q "updateConf
 check "refine passes the space and parent page id to the analyst" 'grep -q "confluence.space" "$PLUGIN/skills/refine/SKILL.md" && grep -q "confluence.parent_page_id" "$PLUGIN/skills/refine/SKILL.md"'
 check "refine reads the parent page before renaming and keeps its body" 'grep -q "getConfluencePage" "$PLUGIN/skills/refine/SKILL.md" && grep -q "same body as read" "$PLUGIN/skills/refine/SKILL.md" && grep -q "next version number" "$PLUGIN/skills/refine/SKILL.md"'
 check "refine skips the rename when there is no parent page" 'grep -q "no parent page" "$PLUGIN/skills/refine/SKILL.md" && grep -q "skip the rename" "$PLUGIN/skills/refine/SKILL.md"'
+check "design writes a branch plan for gate 2" 'grep -q "branch plan" "$PLUGIN/skills/design/SKILL.md"'
+check "design passes the parent page id to the architect" 'grep -q "confluence.parent_page_id" "$PLUGIN/skills/design/SKILL.md"'
+check "design checks that independent stories do not share a component" 'grep -q "depends on" "$PLUGIN/skills/design/SKILL.md" && grep -q "components" "$PLUGIN/skills/design/SKILL.md"'

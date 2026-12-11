@@ -1,12 +1,25 @@
-# <Epic name>: technical design
+# <EPIC-KEY> <epic name>: technical design
 
 *For developers, reviewers and administrators. Each section names the stories it serves.*
 
-Status: <draft for approval | approved | as built> · Jira epic: <link>
+Status: <draft for approval | approved | as built> · Jira epic: <link> · Technical stories: <data model and access key>, <pages and layouts key>
+
+> Template note, not part of the page: write the page in HTML (`contentFormat: html`, following `getContentFormatGuide`), under the run's parent page. Each diagram is Mermaid source rendered by `sf-adsd diagram`, shown as:
+>
+> ```html
+> <img src="<image URL>" alt="<what it shows>">
+> <details><summary>Diagram source</summary><pre><code class="language-mermaid"><the source, HTML-escaped></code></pre></details>
+> ```
+>
+> Skip a diagram when it adds nothing (one object, a single step); when it would not render, show its source in a code block without an image and say so.
 
 ## Overview
 
-<The solution in 5 to 8 sentences, and a component diagram if more than three parts work together.>
+<The solution in 5 to 8 sentences.>
+
+### Component diagram
+
+<When more than two parts work together: a Mermaid `flowchart` of the components (objects, Flows, classes, LWCs, pages, outside systems) and how they call or feed each other. Skip it when it adds nothing.>
 
 ## Decisions
 
@@ -18,6 +31,8 @@ Every choice between configuration and code is in this table, with its reason.
 
 ## Data model
 
+<An ERD of the new and changed objects and their relationships (Mermaid `erDiagram`, existing objects shown only where a new relationship meets them). Skip it when it adds nothing.>
+
 | Object | Field | Type | Purpose | Stories |
 | --- | --- | --- | --- | --- |
 
@@ -25,6 +40,10 @@ Every choice between configuration and code is in this table, with its reason.
 
 | Component | Type | Trigger or entry point | What it does | Stories |
 | --- | --- | --- | --- | --- |
+
+### Process flow: <process name>
+
+<One per automated process (Flow, trigger, scheduled job): a Mermaid `flowchart` from the triggering event through each decision to the result. Skip it when it adds nothing.>
 
 ## User interface
 
@@ -35,13 +54,26 @@ Every choice between configuration and code is in this table, with its reason.
 
 <Permission sets, field access, sharing, and who gets what.>
 
-The permission sets are created, and assigned to the run's Salesforce CLI user, in build step 1 (the first story that creates an object or field); each later story adds its own fields to them. That way every story is checked with real records from the start. <If access cannot come first, the step where it comes and why.>
+The data model and access story, built first, creates the permission sets with object and field access and assigns them to the run's Salesforce CLI user. That way every later story is checked with real records from the start.
+
+## Technical stories
+
+| Story | What it holds | Built |
+| --- | --- | --- |
+| <key> Technical: data model and access | every new or changed object, field and record type; the permission sets and their assignment to the run user | first |
+| <key> Technical: pages and layouts | record pages, page layouts, compact layouts, list views, tabs, the app, placing the new components on pages | last |
+
+<A technical story skipped because it would be empty, and a page or layout component kept in a user story because only that story touches it: which and why.>
 
 ## Build order
 
-| Step | Story | Layers (config, apex, lwc) | Main object | What it builds |
-| --- | --- | --- | --- | --- |
-| 1 | <key> | <layers> | <object> | <including the permission sets and their assignment to the run user> |
+| Step | key | layers | main object | components | depends on | design sections |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | <data model and access key> | config | <object> | <the metadata files it creates or changes> | - | <sections> |
+| 2 | <user story key> | <config, apex, lwc> | <object> | <its own files> | <data model key> | <sections> |
+| n | <pages and layouts key> | config | <object> | <pages, layouts, tabs, app> | <every story whose components it places> | <sections> |
+
+`components` are the metadata files a story creates or changes; `depends on` names the earlier stories whose work it needs, or whose files it also edits (`-` when none). Two stories with no `depends on` link between them never list the same file. Each link stacks the story's branch on the other's: the branch plan follows from this column.
 
 ## Impact on existing configuration
 
