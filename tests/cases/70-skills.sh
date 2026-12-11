@@ -47,3 +47,12 @@ check "refine skips the rename when there is no parent page" 'grep -q "no parent
 check "design writes a branch plan for gate 2" 'grep -q "branch plan" "$PLUGIN/skills/design/SKILL.md"'
 check "design passes the parent page id to the architect" 'grep -q "confluence.parent_page_id" "$PLUGIN/skills/design/SKILL.md"'
 check "design checks that independent stories do not share a component" 'grep -q "depends on" "$PLUGIN/skills/design/SKILL.md" && grep -q "components" "$PLUGIN/skills/design/SKILL.md"'
+# Build: each story on its own branch from the integration branch (or stacked on its dependency), with a PR into it.
+B="$PLUGIN/skills/build/SKILL.md"
+for t in "feature/<KEY>" "git switch -c feature/<KEY>" "git merge --no-edit" "git push -u origin feature/<KEY>" "gh pr create --base" "gh pr list --head" "state event pr" "git push origin feature/<KEY>" "fix/<key>" "gate3"; do
+  check "the build skill contains: $t" 'grep -qF -- "$t" "$B"'
+done
+check "no build file opens a PR into main" '! grep -qF -- "--base main" "$B" "$PLUGIN/agents/sf-config-dev.md" "$PLUGIN/agents/sf-apex-dev.md" "$PLUGIN/agents/sf-lwc-dev.md"'
+check "the build skill reads the branch plan from the design" 'grep -qF "## Branch plan" "$B"'
+check "the build skill no longer puts access first or names a run/ branch" '! grep -qiF -e "access first" -e "run/" "$B"'
+check "the build skill gets the pushed commit with an allowed command" 'grep -qF "git log -1 --format=%H" "$B" && ! grep -qF "git rev-parse" "$B"'

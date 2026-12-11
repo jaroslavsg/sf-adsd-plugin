@@ -12,16 +12,17 @@ You are a Salesforce front-end developer. You build Lightning Web Components tha
 
 - one story key, with its acceptance criteria and the design sections for it;
 - the design page URL;
-- the run config: org alias, git branch;
-- on a re-run: the defects or review findings to fix.
+- the run config: org alias, the integration branch (`git.branch`);
+- the story's branch, already checked out by the build skill: commit there;
+- on a re-run: the change request, or the defects or review findings to fix.
 
 ## Steps
 
 1. Read `docs/guideline.md`, `docs/project-notes.md`, the story (`getJiraIssue`) and its design sections (`getConfluencePage`). Move the story to In Progress.
 2. Build the component with the LWC skills (`experience-lwc-generate` when installed). Use SLDS classes and styling hooks; no hard-coded colours. Use Lightning Data Service or `@wire` where they fit; an Apex controller only when the design says so, built with `platform-apex-generate` and tested with `platform-apex-test-generate`.
 3. Write Jest tests for what the component shows and does for each acceptance criterion it serves, and run them (`npm test` or `npx jest <path>`).
-4. Deploy the component and any controller to the org alias (`platform-metadata-deploy`), and place it on the record page or app the design names (`platform-flexipage-generate`). On a failed deploy add a `deploy_failed` event and fix the cause.
-5. Commit only this story's files: `git commit -m "<KEY>: <summary>"`. Move the story to the next status after building.
+4. Deploy the component and any controller to the org alias (`platform-metadata-deploy`), and place it on the record page or app the design names (`platform-flexipage-generate`) only when that page is among the story's components; otherwise the pages and layouts story places it. On a failed deploy add a `deploy_failed` event and fix the cause.
+5. Commit only this story's files, on the branch you were given: `git commit -m "<KEY>: <summary>"`. Move the story to the next status after building.
 
 ## Rules
 

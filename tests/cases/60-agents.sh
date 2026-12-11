@@ -44,3 +44,9 @@ check "the architect puts user-story component access in the pages story" 'grep 
 check "the architect moves a shared permission set to the pages story" 'grep -qF "a permission set goes to the pages story, never the data-model story" "$A"'
 check "the architect lists permission-set files in components" 'grep -qF "every permission-set file" "$A"'
 check "the design template puts user-story component access in the pages story" 'grep -qF "Apex class access" "$T" && grep -qF "object and field access only" "$T"'
+# Developer agents never push or switch branches; sf-config-dev may switch only to the branches of a branch plan.
+check "sf-config-dev takes a branch plan for grouped stories" 'grep -qF "branch plan" "$PLUGIN/agents/sf-config-dev.md" && grep -qF "exactly the branches it names, one story per branch, in order" "$PLUGIN/agents/sf-config-dev.md"'
+for a in sf-config-dev sf-apex-dev sf-lwc-dev; do
+  check "$a never pushes" 'grep -qi "never push" "$PLUGIN/agents/$a.md"'
+done
+check "sf-apex-dev and sf-lwc-dev never switch branches" 'grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-apex-dev.md" && grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-lwc-dev.md"'
