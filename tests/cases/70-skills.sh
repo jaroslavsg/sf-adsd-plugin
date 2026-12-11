@@ -84,3 +84,6 @@ check "qa passes the open fix PRs to the reviewer and QA" 'grep -qF "open fix PR
 check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c fix/<bug key> fix/<story key>" "$B" && grep -qF "Merge after #<n>" "$B"'
 check "qa finds a docs PR on GitHub before creating one" 'grep -qF "gh pr list --head docs/<EPIC> --state all" "$Q"'
 check "run-log branch filters tolerate events without a branch" '! grep -qF "(.branch | startswith" "$B" "$Q" && grep -qF "(.branch // \"\" | startswith(\"fix/\"))" "$B"'
+check "release records its question when nothing changed under force-app" 'grep -qF "nothing changed under \`force-app\`" "$R" && grep -F "nothing changed under" "$R" | grep -qF "sf-adsd state await question" && grep -F "nothing changed under" "$R" | grep -qF "all of \`force-app\`"'
+check "release stops without stash, reset or force when git refuses" 'grep -qF "do not stash, reset or force" "$R"'
+check "setup finds the exclude file with git rev-parse and ends it with a newline" 'grep -qF "git rev-parse --git-path info/exclude" "$PLUGIN/skills/setup/SKILL.md" && grep -qF "ends with a newline" "$PLUGIN/skills/setup/SKILL.md"'
