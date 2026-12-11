@@ -36,6 +36,29 @@ check "await question logs the question" '[[ "$(tail -1 "$LOG" | jq -r "[.type,.
 run /dev/null bash -c 'cd "$1" && "$2" state gate 1 changes "split story 2"' _ "$RUN" "$CLI"
 check "gate logs the decision" '[[ "$(tail -1 "$LOG" | jq -c "{type,gate,decision,note}")" == "{\"type\":\"gate\",\"gate\":1,\"decision\":\"changes\",\"note\":\"split story 2\"}" ]]'
 
+run /dev/null bash -c 'cd "$1" && "$2" state gate 5 approve' _ "$RUN" "$CLI"
+expect "gate 5 is accepted" 0 ""
+check "gate 5 logs the decision" '[[ "$(tail -1 "$LOG" | jq -c "{type,gate,decision}")" == "{\"type\":\"gate\",\"gate\":5,\"decision\":\"approve\"}" ]]'
+run /dev/null bash -c 'cd "$1" && "$2" state gate 6 approve' _ "$RUN" "$CLI"
+expect "gate 6 exits 2" 2 "Gate must be 1 to 5"
+run /dev/null bash -c 'cd "$1" && "$2" state stage-start gate4 && "$2" state stage-start gate5' _ "$RUN" "$CLI"
+expect "stage-start accepts gate4 and gate5" 0 ""
+run /dev/null bash -c 'cd "$1" && "$2" state stage-start gate6' _ "$RUN" "$CLI"
+expect "stage-start gate6 exits 2" 2 "Unknown stage"
+run /dev/null bash -c 'cd "$1" && "$2" state stage-start design' _ "$RUN" "$CLI"
+
+run /dev/null bash -c 'cd "$1" && "$2" state confluence DOCS 12345' _ "$RUN" "$CLI"
+expect "confluence stores space and parent page" 0 "Confluence space: DOCS, parent page 12345"
+check "confluence state holds space and parent_page_id" '[[ "$(jq -c .confluence "$STATE")" == "{\"space\":\"DOCS\",\"parent_page_id\":\"12345\"}" ]]'
+check "confluence logs the event" '[[ "$(tail -1 "$LOG" | jq -c "{type,space,parent_page_id}")" == "{\"type\":\"confluence\",\"space\":\"DOCS\",\"parent_page_id\":\"12345\"}" ]]'
+run /dev/null bash -c 'cd "$1" && "$2" state confluence DOCS' _ "$RUN" "$CLI"
+expect "confluence with only the key keeps the parent page" 0 "Confluence space: DOCS, parent page 12345"
+check "parent page is kept" '[[ "$(jq -r .confluence.parent_page_id "$STATE")" == 12345 ]]'
+run /dev/null bash -c 'cd "$1" && "$2" state get .confluence.space' _ "$RUN" "$CLI"
+expect "confluence space reads back" 0 "DOCS"
+run /dev/null bash -c 'cd "$1" && "$2" state confluence' _ "$RUN" "$CLI"
+expect "confluence without a key exits 2" 2 "Usage"
+
 run /dev/null bash -c 'cd "$1" && "$2" state event ac_result "{\"story\":\"PRAC-2\",\"result\":\"pass\"}"' _ "$RUN" "$CLI"
 check "event adds ts, stage and type to the object" '[[ "$(tail -1 "$LOG" | jq -r "[.type,.stage,.story,.result,(.ts|test(\"Z$\"))] | map(tostring) | join(\" \")")" == "ac_result design PRAC-2 pass true" ]]'
 run /dev/null bash -c 'cd "$1" && "$2" state event defect "not json"' _ "$RUN" "$CLI"
