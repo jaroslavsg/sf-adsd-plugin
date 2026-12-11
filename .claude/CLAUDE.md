@@ -1,6 +1,6 @@
 # sf-adsd plugin
 
-A Claude Code plugin that takes a Salesforce business request through refine, design, build, review & QA and a deploy check, with five approval gates. See [README.md](../README.md) for what it does and [docs/run-preparer.md](../docs/run-preparer.md) for how a run folder is set up.
+A Claude Code plugin that takes a Salesforce business request through refine, design, build, review & QA and a deploy check. See [README.md](../README.md) for what it does and [docs/run-preparer.md](../docs/run-preparer.md) for how a run folder is set up.
 
 This file lives in `.claude/`, not the repo root: `claude plugin validate --strict` fails on a `CLAUDE.md` at a plugin's root.
 
