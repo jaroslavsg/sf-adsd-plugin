@@ -50,7 +50,7 @@ run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
 expect "status shows the model and plugin version" 0 "plugin $(jq -r .version "$PLUGIN/.claude-plugin/plugin.json"), model test-model"
 expect "status counts human messages by kind" 0 "steering: 6"
 expect "status counts gate messages" 0 "gate: 2"
-expect "status counts gate rounds" 0 "Gate rounds: gate1=2 gate2=0 gate3=0"
+expect "status counts gate rounds" 0 "Gate rounds: gate1=2 gate2=0 gate3=0 gate4=0 gate5=0"
 expect "status counts failed deploys" 0 "Failed deploys: 1"
 expect "status counts hand edits" 0 "Hand edits (files changed outside Claude's work): 4"
 expect "status sums AC results" 0 "AC (latest result per criterion): pass 3, fail 1, needs-person 1"
@@ -116,3 +116,44 @@ git -C "$RUN" add -A; git -C "$RUN" commit -qm "PRAC-1: classes"
 printf '@IsTest\nprivate class LoanAccessTest {}\n' > "$C/LoanAccessTest.cls"
 run /dev/null bash -c 'cd "$1" && "$2" test-classes --comma' _ "$RUN" "$CLI"
 expect "test-classes lists committed and new test classes" 0 "LoanAccessTest,LoanTest" "Loan,"
+
+# 0.3.0 events: five gates, story PRs, dropped stories, sync deploys, Jira history.
+new_run_folder
+( cd "$RUN" && "$CLI" state init --model m >/dev/null && "$CLI" state stage-start build >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status with no 0.3.0 events: PRs" 0 "PRs opened: 0"
+expect "status with no 0.3.0 events: dropped" 0 "Dropped stories: none"
+expect "status with no 0.3.0 events: sync deploys" 0 "Sync deploys after merges: 0 (failed 0)"
+expect "status with no Jira history" 0 "Jira history: not recorded"
+( cd "$RUN" && printf '%s\n' \
+    '{"type":"gate","gate":4,"decision":"approve"}' \
+    '{"type":"gate","gate":5,"decision":"changes"}' \
+    '{"type":"gate","gate":5,"decision":"approve"}' \
+    '{"type":"pr","story":"PRAC-1","url":"https://example.test/pr/1","branch":"feature/PRAC-1","base":"integration","head_sha":"a1"}' \
+    '{"type":"pr","story":"PRAC-1","url":"https://example.test/pr/1","branch":"feature/PRAC-1","base":"integration","head_sha":"a2"}' \
+    '{"type":"pr","story":"PRAC-2","url":"https://example.test/pulls/2","branch":"feature/PRAC-2","base":"integration","head_sha":"c3"}' \
+    '{"type":"story_dropped","story":"PRAC-3","gate":2}' \
+    '{"type":"story_dropped","story":"PRAC-5","gate":3}' \
+    '{"type":"story_dropped","story":"PRAC-3","gate":3}' \
+    '{"type":"deploy","purpose":"sync","outcome":"Succeeded"}' \
+    '{"type":"deploy","purpose":"sync","outcome":"Failed"}' \
+    '{"type":"deploy","purpose":"sync","outcome":"SucceededPartial"}' \
+    '{"type":"deploy","purpose":"check","outcome":"Failed"}' \
+    '{"type":"jira_history","done":12,"traced":4,"overlaps":["PRAC-7","PRAC-8"]}' \
+    '{"type":"ac_result","story":"PRAC-1","ac":"AC-1","result":"pass"}' \
+    '{"type":"ac_result","story":"PRAC-3","ac":"AC-1","result":"fail"}' \
+    '{"type":"ac_result","story":"PRAC-5","ac":"AC-1","result":"needs-person"}' | "$CLI" state events >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status counts five gates" 0 "Gate rounds: gate1=0 gate2=0 gate3=0 gate4=1 gate5=2"
+expect "status counts distinct PR branches" 0 "PRs opened: 2"
+expect "status lists dropped stories" 0 "Dropped stories: PRAC-3, PRAC-5"
+expect "status counts sync deploys and failures" 0 "Sync deploys after merges: 3 (failed 2)"
+expect "status shows Jira history" 0 "Jira history: 12 done issues read, 4 customizations traced to issues, overlaps: PRAC-7, PRAC-8"
+expect "status AC line leaves out dropped stories" 0 "AC (latest result per criterion): pass 1, fail 0, needs-person 0"
+check "status no longer prints a PR url line" '! "$CLI" status 2>/dev/null | grep -q "^PR: "' 
+run /dev/null bash -c 'cd "$1" && "$2" ac' _ "$RUN" "$CLI"
+expect "ac leaves out dropped stories" 0 "pass 1, fail 0, needs-person 0 (1 criteria)"
+expect "ac names the dropped stories last" 0 "dropped: 2 stories (PRAC-3, PRAC-5)"
+( cd "$RUN" && echo '{"type":"jira_history","done":3,"traced":0,"overlaps":[]}' | "$CLI" state events >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status shows the latest Jira history, overlaps none" 0 "Jira history: 3 done issues read, 0 customizations traced to issues, overlaps: none"
