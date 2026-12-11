@@ -1,8 +1,8 @@
 ---
 name: setup
-description: Prepare a run folder for the sf-adsd delivery process. Writes sf-adsd.json and .claude/settings.json into a clone of the project repo on its run branch, checks readiness, and commits both files. For the person who prepares a run, not for the run itself.
+description: Prepare a run folder for the sf-adsd delivery process. Writes sf-adsd.json and .claude/settings.json into a clone of the project repo on its integration branch, keeps the run files out of git, and checks readiness. Commits nothing. For the person who prepares a run, not for the run itself.
 disable-model-invocation: true
-argument-hint: "[run branch]"
+argument-hint: "[integration branch]"
 ---
 
 # Prepare a run folder
@@ -22,7 +22,8 @@ Call it `<plugin>`. The templates are in `<plugin>/templates/run-folder/`, and t
 ## 2. Check the folder
 
 - `sfdx-project.json` exists. Otherwise stop and say this is not a Salesforce project folder.
-- The current branch is the run branch (the argument, if given). It must not be `main` or `master`. If the branch does not exist yet, ask before creating it with `git switch -c <branch>`.
+- The current branch is the integration branch (the argument, if given), for example `develop`: the branch every story's pull request goes into. It must not be `main` or `master`. If the branch does not exist yet, ask before creating it with `git switch -c <branch>`.
+- Tell the person to run `git fetch` and to be on the integration branch with the same commits as `origin/<branch>` (`git pull --ff-only` if it is behind). Preflight checks this.
 - If `sf-adsd.json` already exists, show it and ask whether to change it or keep it.
 
 ## 3. Ask for the run's values
@@ -35,19 +36,21 @@ Ask one short question at a time, and show what you will write before writing it
 | `deployCheckOrgAlias` | The alias of a fresh org on the same baseline, used only for the final check-only deploy. It may be empty: the check then runs on the run org and is labelled "not a clean-org check" |
 | `jira.site` | The Atlassian site, such as `yourcompany.atlassian.net` |
 | `jira.projectKey` | The key of this run's own Jira project |
-| `confluence.spaceKey` | The key of this run's own Confluence space |
-| `git.branch` | The run branch (the current branch) |
+| `git.branch` | The integration branch (the current branch), for example `develop`. Stories get their own branches from it and pull requests into it; the run never pushes it |
 
 ## 4. Write the files
 
 - `sf-adsd.json`: the template `<plugin>/templates/run-folder/sf-adsd.json` with the values filled in.
 - `.claude/settings.json`: run `"<plugin>/scripts/sf-adsd" settings`. It writes the plugin's settings, keeps everything already in the file (including its own allow and deny rules), and allows Salesforce CLI commands without asking only on the two org aliases from `sf-adsd.json`. Show the result. If an alias changes later, run it again.
 
-## 5. Check and commit
+## 5. Keep the run files out of git, then check
 
-1. Run `<plugin>/scripts/sf-adsd preflight` and show the result. Fix what fails and run it again. An org login is `sf org login web --alias <alias>`, which the person runs themselves.
-   - The release pushes the run branch to `origin` and opens a pull request into `main`, so preflight checks that `origin` exists, is a GitHub repo, and has `main`. Tell the person now, not at the end of a run: with no `origin`, create the GitHub repo and add it (`git remote add origin <url>`); with an empty repo or no `main`, push `main` first (`git push -u origin main`). They run these themselves.
-2. Show `git diff --stat` and ask: "Commit these two files on <branch>?" Only on a yes, run `git add sf-adsd.json .claude/settings.json` and `git commit -m "Add delivery run settings"`. Do not push unless the person asks.
+The run's own files are never committed: they must not travel into pull requests. Setup commits and pushes nothing.
+
+1. Add these lines to `.git/info/exclude` (a local list that is not part of the repo): `sf-adsd.json`, `.mcp.json`, and `.claude/settings.json` only when `git ls-files --error-unmatch .claude/settings.json` fails (the file is not tracked; a repo that tracks its own settings file keeps it tracked). Check each line first with `grep -qxF '<line>' .git/info/exclude` and add only the ones that are missing, so a second run does not repeat them.
+2. Run `<plugin>/scripts/sf-adsd preflight` and show the result. Fix what fails and run it again. An org login is `sf org login web --alias <alias>`, which the person runs themselves.
+   - A run file that is already committed fails the check: the person removes it from git themselves (`git rm --cached <file>` and a commit), and setup then excludes it.
+   - Preflight also checks that `origin` exists and is a GitHub repo, and that the integration branch matches `origin/<branch>`. With no `origin`, the person creates the GitHub repo and adds it (`git remote add origin <url>`); a stale branch is fixed with `git fetch` and `git pull --ff-only`. They run these themselves.
 
 ## 6. Tell the person what comes next
 
