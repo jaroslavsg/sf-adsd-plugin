@@ -23,3 +23,12 @@ check "settings allow switching to the run's integration branch" 'jq -e ".permis
 check "settings allow no switch rule for any run/ branch" '! jq -e ".permissions.allow | index(\"Bash(git switch run/*)\")" "$R" >/dev/null'
 run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
 check "settings can run twice without duplicates" '[[ "$(jq ".permissions.allow | length" "$R")" == "$(jq ".permissions.allow | unique | length" "$R")" ]]'
+check "settings deny pushes of the run's integration branch" 'jq -e ".permissions.deny | index(\"Bash(git push*run/test*)\")" "$R" >/dev/null'
+# git.branch empty, missing or not a plain ref: no switch allow and no branch push deny.
+for BR in '"git":{"branch":""}' '"x":1' '"git":{"branch":"run/*"}' '"git":{"branch":"a b"}' '"git":{"branch":"a:b"}'; do
+  new_run_folder
+  printf '{"orgAlias":"practice-org",%s}\n' "$BR" > "$RUN/sf-adsd.json"
+  run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
+  R="$RUN/.claude/settings.json"
+  check "settings add no branch rules for $BR" '! jq -e "(.permissions.allow[] | select(startswith(\"Bash(git switch run\") or . == \"Bash(git switch a b)\" or . == \"Bash(git switch a:b)\")) , (.permissions.deny[] | select(test(\"^Bash\\\\(git push\\\\*(run|a)\")))" "$R" >/dev/null'
+done
