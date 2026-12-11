@@ -109,7 +109,7 @@ JQ_DROPPED='
 JQ_AC_LATEST="$JQ_DROPPED"'
   def ac_latest:
     dropped as $d
-    | map(select(.type == "ac_result" and ([.story] | inside($d) | not)))
+    | map(select(.type == "ac_result" and (.story as $s | $d | any(. == $s) | not)))
     | reduce to_entries[] as $e ({}; .[if ($e.value.ac // "") != "" then "\($e.value.story)|\($e.value.ac)" else "#\($e.key)" end] = $e.value)
     | [.[]];'
 

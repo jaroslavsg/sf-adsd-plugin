@@ -150,10 +150,22 @@ expect "status lists dropped stories" 0 "Dropped stories: PRAC-3, PRAC-5"
 expect "status counts sync deploys and failures" 0 "Sync deploys after merges: 3 (failed 2)"
 expect "status shows Jira history" 0 "Jira history: 12 done issues read, 4 customizations traced to issues, overlaps: PRAC-7, PRAC-8"
 expect "status AC line leaves out dropped stories" 0 "AC (latest result per criterion): pass 1, fail 0, needs-person 0"
-check "status no longer prints a PR url line" '! "$CLI" status 2>/dev/null | grep -q "^PR: "' 
+check "status no longer prints a PR url line" 'out="$(cd "$RUN" && "$CLI" status)"; ! grep -q "^PR: " <<<"$out"'
+check "status still prints the other lines in the run folder" 'out="$(cd "$RUN" && "$CLI" status)"; grep -q "^PRs opened: " <<<"$out"'
 run /dev/null bash -c 'cd "$1" && "$2" ac' _ "$RUN" "$CLI"
 expect "ac leaves out dropped stories" 0 "pass 1, fail 0, needs-person 0 (1 criteria)"
 expect "ac names the dropped stories last" 0 "dropped: 2 stories (PRAC-3, PRAC-5)"
 ( cd "$RUN" && echo '{"type":"jira_history","done":3,"traced":0,"overlaps":[]}' | "$CLI" state events >/dev/null )
 run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
 expect "status shows the latest Jira history, overlaps none" 0 "Jira history: 3 done issues read, 0 customizations traced to issues, overlaps: none"
+
+# A dropped story key that is a prefix of another (PRAC-1 vs PRAC-10) must not hide the other's results.
+new_run_folder
+( cd "$RUN" && "$CLI" state init --model m >/dev/null && printf '%s\n' \
+    '{"type":"story_dropped","story":"PRAC-10","gate":2}' \
+    '{"type":"ac_result","story":"PRAC-1","ac":"AC-1","result":"fail"}' \
+    '{"type":"ac_result","story":"PRAC-10","ac":"AC-1","result":"fail"}' | "$CLI" state events >/dev/null )
+run /dev/null bash -c 'cd "$1" && "$2" ac' _ "$RUN" "$CLI"
+expect "ac drops only the exact story key" 0 "pass 0, fail 1, needs-person 0 (1 criteria)"
+run /dev/null bash -c 'cd "$1" && "$2" status' _ "$RUN" "$CLI"
+expect "status AC line drops only the exact story key" 0 "AC (latest result per criterion): pass 0, fail 1, needs-person 0"
