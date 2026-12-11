@@ -100,11 +100,16 @@ JQ_PROMPT_KIND='
     elif (p | test("^<bash-(input|stdout|stderr)>")) then "shell"
     else null end;'
 
+# jq: dropped, the stories dropped at a gate (story_dropped events), each once.
+JQ_DROPPED='
+  def dropped: [.[] | select(.type == "story_dropped") | .story] | unique;'
+
 # jq: ac_latest, the latest ac_result for each criterion (a re-check after a bug fix replaces the first
-# result). Events without an "ac" id are each kept.
-JQ_AC_LATEST='
+# result). Events without an "ac" id are each kept. Criteria of dropped stories are left out.
+JQ_AC_LATEST="$JQ_DROPPED"'
   def ac_latest:
-    map(select(.type == "ac_result"))
+    dropped as $d
+    | map(select(.type == "ac_result" and (.story as $s | $d | any(. == $s) | not)))
     | reduce to_entries[] as $e ({}; .[if ($e.value.ac // "") != "" then "\($e.value.story)|\($e.value.ac)" else "#\($e.key)" end] = $e.value)
     | [.[]];'
 
@@ -116,7 +121,8 @@ ac_main() {
   jq -rs "$JQ_AC_LATEST"'
     ac_latest as $ac
     | "pass \($ac | map(select(.result == "pass")) | length), fail \($ac | map(select(.result == "fail")) | length), needs-person \($ac | map(select(.result == "needs-person")) | length) (\($ac | length) criteria)",
-      ($ac[] | select(.result != "pass") | "\(.result): \(.story // "?") \(.ac // "?")")' "$log"
+      ($ac[] | select(.result != "pass") | "\(.result): \(.story // "?") \(.ac // "?")"),
+      (dropped | if length > 0 then "dropped: \(length) stories (\(join(", ")))" else empty end)' "$log"
 }
 
 # test_classes_main [--comma]: Apex test classes (@isTest) added or changed since the build stage
@@ -158,7 +164,7 @@ status_main() {
     def names: if length == 0 then "all pass" else "failing: " + join(", ") end;
     . as $all
     | "Questions asked by Claude: \(count("question"))",
-      "Gate rounds: " + ([1,2,3] | map(. as $g | "gate\($g)=\($all | map(select(.type == "gate" and .gate == $g)) | length)") | join(" ")),
+      "Gate rounds: " + ([1,2,3,4,5] | map(. as $g | "gate\($g)=\($all | map(select(.type == "gate" and .gate == $g)) | length)") | join(" ")),
       "Failed deploys: \(count("deploy_failed"))",
       "Hand edits (files changed outside Claude'"'"'s work): \(map(select(.type == "hand_edit")) | unique_by([.file, .in_stage]) | length)",
       ( ac_latest as $ac
@@ -171,7 +177,12 @@ status_main() {
           else "\(.outcome), coverage \(.coverage), existing tests pass: \(.existing_tests_pass)" end) end),
       "Release test level: " + ($state[0].release_tests // null | if . == null then "RunLocalTests (default)" else "\(.level)\(if (.tests // []) | length > 0 then " (\(.tests | join(", ")))" elif .level == "RunSpecifiedTests" then " (the run'"'"'s own test classes)" else "" end)\(if (.reason // "") != "" then ": \(.reason)" else "" end)" end),
       "Deploy check: " + (map(select(.type == "deploy_check")) | if length == 0 then "not run" else (last | "\(.outcome) on \(.org)\(if .test_level then ", \(.test_level)" else "" end)\(if .clean_org == false then " (not a clean-org check)" else "" end)") end),
-      "PR: " + (map(select(.type == "pr")) | if length == 0 then "none" else (last | .url) end)' "$log"
+      "PRs opened: \(map(select(.type == "pr") | .branch) | unique | length)",
+      "Dropped stories: " + (dropped | if length == 0 then "none" else join(", ") end),
+      (map(select(.type == "deploy" and .purpose == "sync")) as $sync
+        | "Sync deploys after merges: \($sync | length) (failed \($sync | map(select(.outcome != "Succeeded")) | length))"),
+      "Jira history: " + (map(select(.type == "jira_history")) | if length == 0 then "not recorded" else (last
+        | "\(.done) done issues read, \(.traced) customizations traced to issues, overlaps: \(if (.overlaps // []) | length == 0 then "none" else (.overlaps | join(", ")) end)") end)' "$log"
   if [[ -f "$LOG_DIR/tokens.json" ]]; then
     jq -r '"Claude tokens: input \(.total.input_tokens), output \(.total.output_tokens), cache write \(.total.cache_creation_input_tokens), cache read \(.total.cache_read_input_tokens)"' "$LOG_DIR/tokens.json"
   else

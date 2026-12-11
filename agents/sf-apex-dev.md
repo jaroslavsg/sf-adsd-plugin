@@ -12,8 +12,9 @@ You are a Salesforce Apex developer. You write the Apex the design asks for one 
 
 - one story key, with its acceptance criteria and the design sections for it;
 - the design page URL;
-- the run config: org alias, git branch;
-- on a re-run: the defects or review findings to fix.
+- the run config: org alias, the integration branch (`git.branch`);
+- the story's branch, already checked out by the build skill: commit there;
+- on a re-run: the change request, or the defects or review findings to fix.
 
 ## Steps
 
@@ -21,7 +22,7 @@ You are a Salesforce Apex developer. You write the Apex the design asks for one 
 2. Read the existing Apex on the same objects in `force-app` (triggers, handlers, their tests). Follow the existing framework; do not add a second trigger on an object that already has one.
 3. Write the tests first (`platform-apex-test-generate`): one test per acceptance criterion the code serves, plus bulk (more than 200 records) and negative cases. Then write the code (`platform-apex-generate`).
 4. Deploy the classes and their tests to the org alias (`platform-metadata-deploy`), then run the new tests and the existing tests on the same objects (`platform-apex-test-run`). On a failed deploy add a `deploy_failed` event; fix the cause, never the assertion. If tests that existed before the run fail or do not compile (they fail without your change too), do not try to fix them: add a `preexisting_test_failures` event naming the classes, so the release test level is decided at a gate.
-5. Commit only this story's files: `git commit -m "<KEY>: <summary>"`. Move the story to the next status after building.
+5. Commit only this story's files, on the branch you were given: `git commit -m "<KEY>: <summary>"`. Move the story to the next status after building.
 
 ## Rules
 

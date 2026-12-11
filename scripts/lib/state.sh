@@ -1,6 +1,6 @@
 # sf-adsd state: the run's state.json and its event log run.jsonl.
 
-STAGES="setup refine gate1 design gate2 build qa gate3 release done"
+STAGES="setup refine gate1 design gate2 build gate3 qa gate4 release gate5 done"
 
 valid_stage() { case " $STAGES " in *" $1 "*) return 0 ;; esac; echo "Unknown stage: $1 (stages: $STAGES)" >&2; exit 2; }
 
@@ -110,9 +110,21 @@ state_await() {
 
 state_gate() {
   local gate="${1:-}" decision="${2:-}" note="${3:-}"; require_state
-  case "$gate" in 1|2|3) ;; *) echo "Gate must be 1, 2 or 3" >&2; exit 2 ;; esac
+  case "$gate" in 1|2|3|4|5) ;; *) echo "Gate must be 1 to 5" >&2; exit 2 ;; esac
   case "$decision" in approve|changes) ;; *) echo "Decision must be approve or changes" >&2; exit 2 ;; esac
   log_event gate "$(jq -nc --argjson g "$gate" --arg d "$decision" --arg n "$note" '{gate: $g, decision: $d, note: $n}')"
+}
+
+# state_confluence <space-key> [<parent-page-id>]: the Confluence space the run's pages go to. A call
+# with only the key keeps a parent page set earlier.
+state_confluence() {
+  local space="${1:-}" parent="${2:-}"; require_state
+  [[ -n "$space" ]] || { echo "Usage: sf-adsd state confluence <space-key> [<parent-page-id>]" >&2; exit 2; }
+  json_update "$STATE_FILE" '.confluence = {space: $s, parent_page_id: (if $p != "" then $p else (.confluence.parent_page_id // null) end)}' \
+    --arg s "$space" --arg p "$parent"
+  log_event confluence "$(jq -c '.confluence' "$STATE_FILE")"
+  parent="$(jq -r '.confluence.parent_page_id // empty' "$STATE_FILE")"
+  echo "Confluence space: $space${parent:+, parent page $parent}"
 }
 
 state_event() {
@@ -153,9 +165,10 @@ state_main() {
     stage-end) state_stage_end "$@" ;;
     await) state_await "$@" ;;
     gate) state_gate "$@" ;;
+    confluence) state_confluence "$@" ;;
     event) state_event "$@" ;;
     events) state_events "$@" ;;
     get) state_get "$@" ;;
-    *) echo "Usage: sf-adsd state <init|archive|stage-start|stage-end|await|gate|test-level|event|events|get> ..." >&2; exit 2 ;;
+    *) echo "Usage: sf-adsd state <init|archive|stage-start|stage-end|await|gate|test-level|confluence|event|events|get> ..." >&2; exit 2 ;;
   esac
 }

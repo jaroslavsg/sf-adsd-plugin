@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stand-in for curl in the tests. Logs every call to $FAKE_CURL_LOG and answers through the respond
+# function of the scenario file in $FAKE_CURL_SCENARIO. Understands only what sf-adsd diagram uses:
+# -o <file> (the body goes there; the scenario writes it to $CURL_OUT) and -w '%{http_code}' (code on stdout).
+set -uo pipefail
+echo "curl $*" >> "$FAKE_CURL_LOG"
+CURL_OUT=/dev/null
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  [[ "${args[$i]}" == "-o" ]] && CURL_OUT="${args[$((i + 1))]}"
+done
+export CURL_OUT
+respond() { echo "fake curl: no scenario for: $*" >&2; return 1; }
+# shellcheck source=/dev/null
+source "$FAKE_CURL_SCENARIO"
+respond "$@"

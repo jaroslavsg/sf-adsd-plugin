@@ -17,9 +17,12 @@ settings_main() {
     ($cfg[0] | [.orgAlias, .deployCheckOrgAlias] | map(select(type == "string" and . != "")) | uniq) as $aliases
     | [$aliases[] as $a | ("--target-org \($a)", "--target-org=\($a)", "-o \($a)") as $f
         | "Bash(sf * \($f))", "Bash(sf * \($f) *)"] as $sf
+    | [$cfg[0].git.branch? | select(type == "string" and . != "" and (test("[*?\\[ :()]") | not))] as $br
+    | [$br[] | "Bash(git switch \(.))"] as $sw
+    | [$br[] | "Bash(git push*\(.)*)"] as $swdeny
     | ($cur * $tpl[0])
-    | .permissions.allow = ((($cur.permissions.allow // []) + ($tpl[0].permissions.allow // []) + $sf) | uniq)
-    | .permissions.deny = ((($cur.permissions.deny // []) + ($tpl[0].permissions.deny // [])) | uniq)' > "$out.tmp" \
+    | .permissions.allow = ((($cur.permissions.allow // []) + ($tpl[0].permissions.allow // []) + $sf + $sw) | uniq)
+    | .permissions.deny = ((($cur.permissions.deny // []) + ($tpl[0].permissions.deny // []) + $swdeny) | uniq)' > "$out.tmp" \
     && mv "$out.tmp" "$out" || { rm -f "$out.tmp"; echo "Could not write .claude/settings.json" >&2; exit 1; }
   echo "Wrote .claude/settings.json (Salesforce CLI allowed on: $(jq -r '[.orgAlias, .deployCheckOrgAlias] | map(select(. != null and . != "")) | join(", ")' "$cfg"))"
 }

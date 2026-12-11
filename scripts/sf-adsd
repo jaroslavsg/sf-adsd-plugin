@@ -6,11 +6,14 @@
 #                                                                        run state and run log
 #   sf-adsd hook <prompt|edit|stop|session-start>                        hook entry points (JSON on stdin)
 #   sf-adsd preflight                                                    checks before a run
+#   sf-adsd prs <build|qa>                                               state of the run's story PRs (exit 1 while one is open)
+#   sf-adsd pr-edits <build|qa>                                          logs hand edits made on merged story PRs
 #   sf-adsd status                                                       metrics for the run so far
 #   sf-adsd ac                                                           acceptance-criteria counts from the run log
 #   sf-adsd test-classes                                                 Apex test classes this run added or changed
 #   sf-adsd tokens                                                       Claude's own token use in this run
 #   sf-adsd settings                                                     writes .claude/settings.json for the run
+#   sf-adsd diagram [<type>] [--no-check]                                diagram source on stdin (Mermaid by default) to a Kroki image URL, checked
 #   sf-adsd root                                                         prints the plugin folder
 set -uo pipefail
 SF_ADSD_HOME="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,11 +31,14 @@ case "$cmd" in
   state) state_main "$@" ;;
   hook) hook_main "$@" ;;
   preflight) preflight_main "$@" ;;
+  prs) prs_main "$@" ;;
+  pr-edits) pr_edits_main "$@" ;;
   status) status_main "$@" ;;
   ac) ac_main "$@" ;;
   test-classes) test_classes_main "$@" ;;
   tokens) tokens_main "$@" ;;
   settings) settings_main "$@" ;;
+  diagram) diagram_main "$@" ;;
   root) printf '%s\n' "$SF_ADSD_HOME" ;;
   *) echo "Unknown command: $cmd" >&2; usage >&2; exit 2 ;;
 esac

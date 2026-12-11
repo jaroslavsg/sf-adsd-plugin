@@ -9,7 +9,7 @@ This file lives in `.claude/`, not the repo root: `claude plugin validate --stri
 | Path | What it is |
 | --- | --- |
 | `scripts/sf-adsd` | The CLI: run state, hooks, metrics, preflight, settings. Sources every `scripts/lib/*.sh` |
-| `scripts/lib/*.sh` | `run.sh` shared helpers, `state.sh`, `hooks.sh`, `metrics.sh`, `preflight.sh`, `settings.sh` |
+| `scripts/lib/*.sh` | `run.sh` shared helpers, `state.sh`, `hooks.sh`, `metrics.sh`, `prs.sh`, `preflight.sh`, `diagram.sh`, `settings.sh` |
 | `hooks/hooks.json` | The plugin's hooks: they call `sf-adsd hook <prompt\|edit\|stop\|session-start>` and act only inside a run folder |
 | `skills/<name>/SKILL.md` | `deliver` (orchestrator, with `gate.md`), the stage skills `refine`, `design`, `build`, `qa`, `release`, plus `status` and `setup` |
 | `agents/sf-*.md` | The eight delivery subagents |

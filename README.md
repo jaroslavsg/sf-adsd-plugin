@@ -1,16 +1,18 @@
 # sf-adsd
 
-A Claude Code plugin for AI-driven Salesforce delivery. You give Claude a business request; it takes the request through a full delivery process and asks you to approve the result at three points:
+A Claude Code plugin for AI-driven Salesforce delivery. You give Claude a business request; it takes the request through a full delivery process and asks you to approve the result at five points:
 
 ```
-Request → Refine → ✋ 1 → Design → ✋ 2 → Build → Review & QA → ✋ 3 → Deploy check + pull request
+Request → Refine → ✋1 → Design → ✋2 → Build → ✋3 → Review & QA → ✋4 → Deploy check → ✋5
 ```
 
 - **Refine:** studies the org, the repo docs and the Jira history, then writes an epic and stories with acceptance criteria in Jira.
-- **Design:** writes the technical design in Confluence, with a reason for every choice between configuration and code.
-- **Build:** builds story by story (configuration, Apex, Lightning Web Components), deploys to the run's org, tests and commits.
-- **Review & QA:** Code Analyzer and a guideline review, a check of every acceptance criterion, and a "how it works" page in Confluence for the people who use the solution.
-- **Deploy check:** a check-only deploy with all local tests to a clean org, then a pull request.
+- **Design:** writes the technical design in Confluence, with a reason for every choice between configuration and code, diagrams, technical stories and a branch plan.
+- **Build:** builds story by story (configuration, Apex, Lightning Web Components), deploys to the run's org and tests. Each story gets its own branch and a pull request into the integration branch (for example `develop`). You review and merge the pull requests at approval point 3.
+- **Review & QA:** Code Analyzer and a guideline review, a check of every acceptance criterion, and a "how it works" page in Confluence for the people who use the solution. Fixes and docs go on their own branches with pull requests, merged at approval point 4.
+- **Deploy check:** a check-only deploy with all local tests to a clean org, then approval point 5.
+
+The run never merges a pull request, never pushes the integration branch and never touches `main`: you promote the integration branch yourself. While a run is going, the integration branch is the run's alone: nobody else should push to it.
 
 The plugin also records the run's numbers: time per stage, your messages by kind, approval rounds, failed deploys, hand edits, test results and Claude's own token use.
 
@@ -44,7 +46,11 @@ At each approval point Claude tells you what to check and gives you links. Reply
 
 ## What it needs
 
-Claude Code 2.1.275 or later, the Salesforce CLI (`sf`), `git`, `jq`, the GitHub CLI (`gh`), and an Atlassian Cloud site with Jira and Confluence. It works with Salesforce's own plugins (`salesforce-development`, `salesforce-code-quality`, `experience-lwc` from `forcedotcom/sf-skills`), which the run folder's settings turn on.
+Claude Code 2.1.275 or later, the Salesforce CLI (`sf`), `git`, `jq`, `perl` and `curl` (macOS has both), the GitHub CLI (`gh`), and an Atlassian Cloud site with Jira and Confluence. It works with Salesforce's own plugins (`salesforce-development`, `salesforce-code-quality`, `experience-lwc` from `forcedotcom/sf-skills`), which the run folder's settings turn on.
+
+## Diagrams
+
+Design diagrams are rendered to images by a Kroki service. The diagram source is sent to that service (`https://kroki.io` by default). For client work, self-host Kroki and set `diagrams.renderer` in `sf-adsd.json`. The source also stays in a collapsible section on the Confluence page.
 
 ## Developing the plugin
 
