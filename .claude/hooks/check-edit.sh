@@ -35,7 +35,9 @@ case "$rel" in
   scripts/sf-adsd|scripts/lib/run.sh|scripts/lib/state.sh) syntax; sections=all ;;
   scripts/lib/hooks.sh)     syntax; sections="20-hooks" ;;
   scripts/lib/metrics.sh)   syntax; sections="20-hooks 30-metrics" ;;
+  scripts/lib/prs.sh)       syntax; sections="35-prs" ;;
   scripts/lib/preflight.sh) syntax; sections="40-preflight" ;;
+  scripts/lib/diagram.sh)   syntax; sections="45-diagram" ;;
   scripts/lib/settings.sh)  syntax; sections="55-settings" ;;
   scripts/lib/*.sh|tests/run-tests.sh|tests/fake-bin/*) syntax; sections=all ;;
   tests/cases/*.sh)         syntax; sections="$(basename "$rel" .sh)" ;;

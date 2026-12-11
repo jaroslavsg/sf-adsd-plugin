@@ -11,24 +11,23 @@ The plugin creates none of these; each run has its own.
 | The run's Salesforce org | Logged in with the Salesforce CLI under an alias (`sf org login web --alias <alias>`) |
 | A deploy-check org | A fresh org with the same starting configuration, used only for the final check-only deploy. Optional: without it the check runs on the run's org and is reported as "not a clean-org check" |
 | A Jira project | Its key; the project's workflow should have To Do, In Progress, a review status and Done |
-| A Confluence space | Its key |
-| An Atlassian user for the run | With access to this Jira project and Confluence space only: Claude sees everything the signed-in user sees |
-| The project repo | Cloned, on the run's own branch (never `main`), with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo, which already has `main` (an empty repo cannot take the pull request) |
-| GitHub CLI | Logged in (`gh auth login`), to open the pull request at the end |
+| An Atlassian user for the run | With access to this Jira project and the Confluence space only: Claude sees everything the signed-in user sees |
+| The project repo | Cloned, on the integration branch (for example `develop`, never `main`), which exists on `origin` and is fetched and up to date with `origin/<branch>`; with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo, which already has `main` (an empty repo cannot take the pull request) |
+| GitHub CLI | Logged in (`gh auth login`), to open and read the story pull requests |
 
 ## Set up the run folder
 
-1. Open the cloned repo, on the run branch, in Claude Code.
+1. Open the cloned repo, on the integration branch, in Claude Code.
 2. Install the plugin for this folder only, in a terminal in the folder, then restart Claude Code:
 
    ```bash
    claude plugin marketplace add jaroslavsg/sf-adsd-plugin
    claude plugin install sf-adsd@sf-adsd --scope project
    ```
-3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key, the Confluence space key and the branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), runs the readiness check, and commits both files on the run branch after you confirm.
+3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key and the integration branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), keeps the run files out of git (`.git/info/exclude`) and runs the readiness check. Nothing is committed. The Confluence space is not asked here: the run asks for it at its start. `sf-adsd.json` also holds `diagrams.renderer` (default `https://kroki.io`; point it at a self-hosted Kroki for client work).
 4. Restart Claude Code in the folder, type `/mcp`, choose `atlassian` and sign in as the run's Atlassian user.
 
-Hand the folder over. The person running the delivery starts with `/sf-adsd:deliver <business request>`.
+Hand the folder over. `sf-adsd.json`, `.mcp.json` and an untracked `.claude/settings.json` are excluded from git, not committed. The person running the delivery starts with `/sf-adsd:deliver <business request>`.
 
 ## After the run
 
