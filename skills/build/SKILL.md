@@ -77,8 +77,11 @@ For bugs and review findings (a gate 5 fix round, or the qa stage) and for a fai
 3. Dispatch the developer agent for the story's layer, as in step 3 above, with the bug, the findings for that story or the deploy errors; it commits on the branch. One key at a time. Record its events as in step 4.
 4. `git push -u origin fix/<key>`, `git log -1 --format=%H fix/<key>`, then `gh pr create --base <git.branch> --head fix/<key>` with the title `<key>: <what was fixed>` and a body as in step 6: the Jira link of the bug or story, what was fixed, how it was tested.
 5. `sf-adsd state event pr '{"story":"<key>","url":"<url>","branch":"fix/<key>","base":"<git.branch>","head_sha":"<sha>"}'`: `story` holds the bug or finding key.
+6. Called from qa or a gate for fix branches only: `git switch <git.branch>` and return to the caller with the PR links. Do not run "End": no build stage was started, and the caller goes on with its own stage or gate.
 
 ## End
+
+Only in the build stage (started in "Start", including a gate 5 fix round); never when qa or a gate used only "Fix branches".
 
 1. `git switch <git.branch>`, so the run folder is back on the integration branch.
 2. `sf-adsd state stage-end build done`.

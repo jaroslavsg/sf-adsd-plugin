@@ -56,3 +56,4 @@ check "no build file opens a PR into main" '! grep -qF -- "--base main" "$B" "$P
 check "the build skill reads the branch plan from the design" 'grep -qF "## Branch plan" "$B"'
 check "the build skill no longer puts access first or names a run/ branch" '! grep -qiF -e "access first" -e "run/" "$B"'
 check "the build skill gets the pushed commit with an allowed command" 'grep -qF "git log -1 --format=%H" "$B" && ! grep -qF "git rev-parse" "$B"'
+check "fix branches called from qa or a gate return to the caller without ending the build stage" 'grep -qF "return to the caller" "$B" && grep -qF "Only in the build stage" "$B"'
