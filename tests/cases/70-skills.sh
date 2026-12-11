@@ -35,7 +35,7 @@ body() { awk 'f >= 2; /^---$/ { f++ }' "$PLUGIN/skills/$1/SKILL.md"; }
 check "skills call the CLI by name, not through command substitution" '! grep -rq "\$(cat .sf-adsd/cli-path)" "$PLUGIN/skills"'
 check "deliver records agent events in one call from stdin" 'grep -q "sf-adsd state events <<" "$PLUGIN/skills/deliver/SKILL.md"'
 check "no skill puts the person's free text in shell quotes" '! grep -rq "\"<their words>\"\|\"<the question>\"" "$PLUGIN/skills"'
-check "qa uses the gate 3 change request" 'body qa | grep -q "change request"'
+check "qa uses the gate 4 change request" 'body qa | grep -q "change request" && body qa | grep -qF "gate 4"'
 check "setup writes settings with the CLI, which merges rule lists" 'grep -q "sf-adsd\" settings\|sf-adsd settings" "$PLUGIN/skills/setup/SKILL.md" && ! grep -q "jq -s" "$PLUGIN/skills/setup/SKILL.md"'
 check "the analyst reuses issues a stopped run already created" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-analyst.md"'
 check "QA reuses bugs a stopped run already filed" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-qa.md"'
@@ -57,3 +57,10 @@ check "the build skill reads the branch plan from the design" 'grep -qF "## Bran
 check "the build skill no longer puts access first or names a run/ branch" '! grep -qiF -e "access first" -e "run/" "$B"'
 check "the build skill gets the pushed commit with an allowed command" 'grep -qF "git log -1 --format=%H" "$B" && ! grep -qF "git rev-parse" "$B"'
 check "fix branches called from qa or a gate return to the caller without ending the build stage" 'grep -qF "return to the caller" "$B" && grep -qF "Only in the build stage" "$B"'
+# Review & QA: fixes on fix/ branches and the notes on a docs/ branch, each with a PR into the integration branch; gate 4 follows.
+Q="$PLUGIN/skills/qa/SKILL.md"
+for t in "fix/" "docs/" "story_dropped" "gate4" "Fix branches" "git switch -c docs/<EPIC>" "git push -u origin docs/<EPIC>" "gh pr create --base" "state event pr" "technical_stories" "stage-end qa done"; do
+  check "the qa skill contains: $t" 'grep -qF -- "$t" "$Q"'
+done
+check "no qa file opens a PR into main or names a run/ branch" '! grep -qF -e "--base main" -e "run/" "$Q" "$PLUGIN/agents/sf-reviewer.md" "$PLUGIN/agents/sf-qa.md" "$PLUGIN/agents/sf-tech-writer.md"'
+check "qa opens gate 4, not gate 3" 'grep -qF "Open gate 4" "$Q" && ! grep -qF "Open gate 3" "$Q"'

@@ -50,3 +50,12 @@ for a in sf-config-dev sf-apex-dev sf-lwc-dev; do
   check "$a never pushes" 'grep -qi "never push" "$PLUGIN/agents/$a.md"'
 done
 check "sf-apex-dev and sf-lwc-dev never switch branches" 'grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-apex-dev.md" && grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-lwc-dev.md"'
+# Review & QA: dropped stories are left out, technical stories are checked, the notes go on the docs/ branch, the how-it-works page has a diagram.
+check "sf-qa skips dropped stories" 'grep -qF "dropped" "$PLUGIN/agents/sf-qa.md"'
+check "sf-qa checks the technical stories' criteria" 'grep -qF "Technical:" "$PLUGIN/agents/sf-qa.md"'
+check "sf-reviewer diffs from the build base on the integration branch" 'grep -qF "integration branch" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "dropped" "$PLUGIN/agents/sf-reviewer.md"'
+W="$PLUGIN/agents/sf-tech-writer.md"
+for t in "sf-adsd diagram" "parentId" "docs/<EPIC-KEY>" "language-mermaid" "getContentFormatGuide"; do
+  check "the tech writer contains: $t" 'grep -qF -- "$t" "$W"'
+done
+check "the how-it-works template has a user-view diagram" 'grep -qF "sf-adsd diagram" "$PLUGIN/templates/confluence/how-it-works.md" && grep -qF "language-mermaid" "$PLUGIN/templates/confluence/how-it-works.md"'
