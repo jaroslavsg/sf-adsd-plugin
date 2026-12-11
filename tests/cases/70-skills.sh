@@ -7,9 +7,17 @@ for s in deliver refine design build qa release status setup; do
   check "skill $s has a description" 'sed -n "2,8p" "$f" | grep -q "^description: ."'
 done
 D="$(cat "$PLUGIN"/skills/deliver/*.md 2>/dev/null)"
-for st in setup refine gate1 design gate2 build qa gate3 release done; do
+for st in setup refine gate1 design gate2 build gate3 qa gate4 release gate5 done; do
   check "deliver covers stage $st" 'grep -qw "$st" <<<"$D"'
 done
+G="$PLUGIN/skills/deliver/gate.md"
+for t in "of 5" "sf-adsd prs" "sf-adsd pr-edits" "story_dropped" "git pull --ff-only" 'purpose":"sync'; do
+  check "the gate procedure contains: $t" 'grep -qF -- "$t" "$G"'
+done
+for t in "sf-adsd state confluence" "getConfluenceSpaces" "createConfluencePage"; do
+  check "deliver contains: $t" 'grep -qF -- "$t" "$PLUGIN/skills/deliver/SKILL.md"'
+done
+check "deliver and the gate procedure name five gates, not three" '! grep -qiF -e "of 3" -e "three approval" "$PLUGIN/skills/deliver/SKILL.md" "$G"'
 check "the gate procedure marks the gate as awaited" 'grep -q "state await gate" "$PLUGIN/skills/deliver/gate.md"'
 check "the gate procedure records the decision" 'grep -q "state gate" "$PLUGIN/skills/deliver/gate.md"'
 check "deliver initialises the run with the model" 'grep -q "state init --model" "$PLUGIN/skills/deliver/SKILL.md"'
