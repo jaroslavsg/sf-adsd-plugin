@@ -21,3 +21,9 @@ for t in jira/story.md confluence/how-it-works.md confluence/technical-design.md
 done
 hits="$(grep -rnE '\bCase\b|[Tt]riage|Knowledge__kav|Lightning Knowledge|draft repl|[Ss]ervice desk|[Nn]orthbay' "$PLUGIN/agents" "$PLUGIN/skills" "$PLUGIN/templates" 2>/dev/null)"
 check "no domain-specific words in agents, skills or templates" '[[ -z "$hits" ]] || { echo "$hits"; false; }'
+# The analyst reads done and open Jira work and the run's Confluence space.
+check "the analyst reads done Jira issues" 'grep -q "statusCategory = Done" "$PLUGIN/agents/sf-analyst.md"'
+check "the analyst excludes the run's own issues from open work" 'grep -qF "(labels IS EMPTY OR labels != sf-adsd)" "$PLUGIN/agents/sf-analyst.md"'
+check "the analyst searches the run's Confluence space" 'grep -q "searchConfluenceUsingCql" "$PLUGIN/agents/sf-analyst.md"'
+check "the analyst returns a jira_history event" 'grep -q "jira_history" "$PLUGIN/agents/sf-analyst.md"'
+check "the customizations table has a Jira column" 'grep -qF "| Jira" "$PLUGIN/agents/sf-analyst.md"'

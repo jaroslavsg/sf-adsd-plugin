@@ -40,3 +40,5 @@ check "setup writes settings with the CLI, which merges rule lists" 'grep -q "sf
 check "the analyst reuses issues a stopped run already created" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-analyst.md"'
 check "QA reuses bugs a stopped run already filed" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-qa.md"'
 check "install steps use project scope" 'grep -q -- "--scope project" "$PLUGIN/README.md" && grep -q -- "--scope project" "$PLUGIN/docs/run-preparer.md" && ! grep -rq "/plugin install sf-adsd --marketplace" "$PLUGIN/README.md" "$PLUGIN/docs"'
+check "refine renames the run's parent page after the epic" 'grep -q "updateConfluencePage" "$PLUGIN/skills/refine/SKILL.md"'
+check "refine passes the space and parent page id to the analyst" 'grep -q "confluence.space" "$PLUGIN/skills/refine/SKILL.md" && grep -q "confluence.parent_page_id" "$PLUGIN/skills/refine/SKILL.md"'
