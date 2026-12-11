@@ -42,3 +42,5 @@ check "QA reuses bugs a stopped run already filed" 'grep -q "labels = sf-adsd" "
 check "install steps use project scope" 'grep -q -- "--scope project" "$PLUGIN/README.md" && grep -q -- "--scope project" "$PLUGIN/docs/run-preparer.md" && ! grep -rq "/plugin install sf-adsd --marketplace" "$PLUGIN/README.md" "$PLUGIN/docs"'
 check "refine renames the run's parent page after the epic" 'grep -q "updateConfluencePage" "$PLUGIN/skills/refine/SKILL.md"'
 check "refine passes the space and parent page id to the analyst" 'grep -q "confluence.space" "$PLUGIN/skills/refine/SKILL.md" && grep -q "confluence.parent_page_id" "$PLUGIN/skills/refine/SKILL.md"'
+check "refine reads the parent page before renaming and keeps its body" 'grep -q "getConfluencePage" "$PLUGIN/skills/refine/SKILL.md" && grep -q "same body as read" "$PLUGIN/skills/refine/SKILL.md" && grep -q "next version number" "$PLUGIN/skills/refine/SKILL.md"'
+check "refine skips the rename when there is no parent page" 'grep -q "no parent page" "$PLUGIN/skills/refine/SKILL.md" && grep -q "skip the rename" "$PLUGIN/skills/refine/SKILL.md"'
