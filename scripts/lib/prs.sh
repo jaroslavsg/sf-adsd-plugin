@@ -2,10 +2,15 @@
 
 # prs_events <build|qa>: the latest `pr` event per branch, one JSON line each. A PR logged while the
 # stage was the gate that follows the stage counts for that stage (build: build, gate3; qa: qa, gate4).
+# Sets PRS_LINES. When the log cannot be read, prints the jq error and exits 3 (never "no PRs").
 prs_events() {
-  jq -sc --arg a "$1" --arg b "$2" '
+  local err="$LOG_DIR/.prs-err.$$"
+  if ! PRS_LINES="$(jq -sc --arg a "$1" --arg b "$2" '
     [.[] | select(.type == "pr" and (.stage == $a or .stage == $b))]
-    | reduce .[] as $e ({}; .[$e.branch] = $e) | .[]' "$LOG_DIR/run.jsonl" 2>/dev/null
+    | reduce .[] as $e ({}; .[($e.branch // $e.url // "")] = $e) | .[]' "$LOG_DIR/run.jsonl" 2>"$err")"; then
+    echo "sf-adsd: cannot read the run log: $(tr '\n' ' ' < "$err")" >&2; rm -f "$err"; exit 3
+  fi
+  rm -f "$err"
 }
 
 # prs_args <name> <stage>: sets PRS_A and PRS_B (the log stages to read) and PRS_GATE, or exits 2.
@@ -22,6 +27,7 @@ prs_main() {
   require_run_folder
   local line story url info state rc=0
   [[ -f "$LOG_DIR/run.jsonl" ]] || return 0
+  prs_events "$PRS_A" "$PRS_B"
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     story="$(jq -r '.story // ""' <<<"$line")"; url="$(jq -r '.url // ""' <<<"$line")"
@@ -35,7 +41,7 @@ prs_main() {
       echo "$state $story $url"
     fi
     [[ "$state" == OPEN && "$rc" == 0 ]] && rc=1
-  done < <(prs_events "$PRS_A" "$PRS_B")
+  done <<<"$PRS_LINES"
   return "$rc"
 }
 
@@ -44,6 +50,7 @@ pr_edits_main() {
   require_run_folder; require_state
   local line story url head info state tip commits sha f n=0 m rc=0 files
   [[ -f "$LOG_DIR/run.jsonl" ]] || return 0
+  prs_events "$PRS_A" "$PRS_B"
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     story="$(jq -r '.story // ""' <<<"$line")"; url="$(jq -r '.url // ""' <<<"$line")"
@@ -55,7 +62,7 @@ pr_edits_main() {
     [[ "$state" == MERGED ]] || continue
     jq -e --arg u "$url" 'select(.type == "pr_checked" and .url == $u)' "$LOG_DIR/run.jsonl" >/dev/null 2>&1 && continue
     tip="$(jq -r '.headRefOid // ""' <<<"$info")"
-    if [[ -z "$head" || -z "$tip" ]] || ! commits="$(git -C "$RUN_DIR" rev-list --no-merges "$head..$tip" 2>/dev/null)"; then
+    if [[ -z "$head" || -z "$tip" ]] || ! commits="$(git -C "$RUN_DIR" rev-list --first-parent --no-merges "$head..$tip" 2>/dev/null)"; then
       echo "$url: commits not in the local repo; run git pull --ff-only first"
       [[ "$rc" == 3 ]] || rc=1; continue
     fi
@@ -75,6 +82,6 @@ pr_edits_main() {
     done <<<"$files"
     log_event pr_checked "$(jq -nc --arg u "$url" --argjson c "$n" '{url: $u, commits: $c}')"
     echo "$url: $n commits by hand, $m files"
-  done < <(prs_events "$PRS_A" "$PRS_B")
+  done <<<"$PRS_LINES"
   return "$rc"
 }

@@ -5,19 +5,16 @@ U1=https://github.com/acme/proj/pull/1 U2=https://github.com/acme/proj/pull/2 U3
 U4=https://github.com/acme/proj/pull/4 U5=https://github.com/acme/proj/pull/5 U6=https://github.com/acme/proj/pull/6
 bash -c 'cd "$1" && "$2" state init --model m' _ "$RUN" "$CLI" >/dev/null
 
-# Commits: C1 comes from another branch and is already in the feature branch's history; A is what the
-# plugin pushed (head_sha); B is a hand-made commit touching x.xml; M is a merge commit that also
-# changes y.xml (merge commits are not hand edits).
+# Commits: A is what the plugin pushed (head_sha); B is a hand-made commit touching x.xml. Then another
+# story lands force-app/y.xml on run/test and the PR branch is updated with a real merge (M): only B counts.
 G() { git -C "$RUN" "$@"; }
-G switch -q -c other; mkdir -p "$RUN/force-app"; echo c1 > "$RUN/force-app/c.xml"; G add -A; G commit -qm C1
-C1="$(G rev-parse HEAD)"
-G switch -q -c feature/PRAC-2; echo a > "$RUN/force-app/a.xml"; G add -A; G commit -qm A
+G switch -q -c feature/PRAC-2; mkdir -p "$RUN/force-app"; echo a > "$RUN/force-app/a.xml"; G add -A; G commit -qm A
 SHA_A="$(G rev-parse HEAD)"
 echo x > "$RUN/force-app/x.xml"; G add -A; G commit -qm B
 SHA_B="$(G rev-parse HEAD)"
-echo y > "$RUN/force-app/y.xml"; G add -A
-SHA_M="$(G commit-tree "$(G write-tree)" -p "$SHA_B" -p "$C1" -m M)"
-G reset -q --hard "$SHA_M"
+G switch -q run/test; echo y > "$RUN/force-app/y.xml"; G add -A; G commit -qm "other story"
+G switch -q feature/PRAC-2; G merge -q --no-ff -m M run/test
+SHA_M="$(G rev-parse HEAD)"
 SHA_NONE=0123456789012345678901234567890123456789
 
 ev() { bash -c 'cd "$1" && "$2" state event pr "$3"' _ "$RUN" "$CLI" "$(jq -nc --arg s "$1" --arg u "$2" --arg b "$3" --arg h "$4" '{story:$s,url:$u,branch:$b,base:"run/test",head_sha:$h}')"; }
@@ -105,4 +102,20 @@ st qa
 ev PRAC-5 "$U4" fix/PRAC-5 "$SHA_A"
 cli "$CLI" prs qa
 expect "prs qa lists a PR logged in qa" 0 "MERGED PRAC-5 $U4" "PRAC-4"
+export FAKE_GH_SCENARIO=/dev/null
+
+# An unreadable run log is not "no PRs".
+new_run_folder
+LOG="$RUN/.sf-adsd/log/run.jsonl"
+bash -c 'cd "$1" && "$2" state init --model m' _ "$RUN" "$CLI" >/dev/null
+st build
+echo '{"ts":"x","stage":"build","type":"pr","story":"PRAC-1","url":"'"$U5"'"}' >> "$LOG"
+scenario MERGED "$SHA_M" OPEN MERGEABLE
+cli "$CLI" prs build
+expect "a PR event without a branch is still listed" 1 "OPEN PRAC-1 $U5"
+echo 'not json' >> "$LOG"
+cli "$CLI" prs build
+expect "prs exits 3 on a corrupt run log" 3 "cannot read the run log"
+cli "$CLI" pr-edits build
+expect "pr-edits exits 3 on a corrupt run log" 3 "cannot read the run log"
 export FAKE_GH_SCENARIO=/dev/null
