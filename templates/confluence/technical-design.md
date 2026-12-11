@@ -63,7 +63,7 @@ The data model and access story, built first, creates the permission sets with o
 | <key> Technical: data model and access | every new or changed object, field and record type; the permission sets, with object and field access only, and their assignment to the run user | first |
 | <key> Technical: pages and layouts | record pages, page layouts, compact layouts, list views, tabs, the app, placing the new components on pages; the access to the components the user stories create (Apex class access, custom permissions, Flow access, tab and app visibility), added to the permission sets | last, depending on every user story |
 
-<A technical story skipped because it would be empty, and a page or layout component kept in a user story because only that story touches it: which and why.>
+<A technical story skipped because it would be empty (the pages story only when it has no page changes and no component access to give), and a page or layout component kept in a user story because only that story touches it: which and why.>
 
 ## Build order
 

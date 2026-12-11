@@ -59,3 +59,7 @@ for t in "sf-adsd diagram" "parentId" "docs/<EPIC-KEY>" "language-mermaid" "getC
   check "the tech writer contains: $t" 'grep -qF -- "$t" "$W"'
 done
 check "the how-it-works template has a user-view diagram" 'grep -qF "sf-adsd diagram" "$PLUGIN/templates/confluence/how-it-works.md" && grep -qF "language-mermaid" "$PLUGIN/templates/confluence/how-it-works.md"'
+# The pages story owns the access to user-story components, so it is empty only with neither pages nor access.
+check "the architect skips the pages story only with no page changes and no component access" 'grep -qF "no page changes and no component access to give" "$A" && ! grep -qF "(for example, no page changes)" "$A"'
+check "the design template skips the pages story only with no page changes and no component access" 'grep -qF "no page changes and no component access to give" "$T"'
+check "check_blocked names the pages story too" 'grep -qF "pages story" "$PLUGIN/agents/sf-config-dev.md" && sed -n "/check_blocked/p" "$PLUGIN/skills/build/SKILL.md" | grep -qF "pages story"'

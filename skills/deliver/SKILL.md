@@ -29,7 +29,7 @@ The run's notes live in `.sf-adsd/` (never committed):
 | `request.md` | this skill | the business request, word for word |
 | `stories.md` | refine | epic key, story keys in order |
 | `customizations.md` | refine | the existing-customizations list |
-| `design.md` | design | the design page URL, the build order and the proposed release test level |
+| `design.md` | design | the design page URL, the technical story keys (`technical_stories`), the build order, the `## Branch plan`, the `diagrams` line and the proposed release test level |
 | `qa.md` | qa | review findings, AC results, criteria that need a person, bugs |
 
 ## Start or resume

@@ -54,7 +54,7 @@ pf_folder
 echo "not json" > "$RUN/sf-adsd.json"
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
 expect "a broken config fails clearly" 1 "FAIL  config sf-adsd.json is not valid JSON"
-# The release pushes to origin and opens a pull request into main: preflight checks both before the run.
+# Story branches are pushed to origin with pull requests into the integration branch: preflight checks both before the run.
 pf_folder git@github.com:acme/proj.git
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
 expect "preflight reads an ssh GitHub remote" 0 "PASS  git remote origin: acme/proj"

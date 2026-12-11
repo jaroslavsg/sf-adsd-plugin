@@ -81,9 +81,23 @@ check "qa opens gate 4, not gate 3" 'grep -qF "Open gate 4" "$Q" && ! grep -qF "
 check "fix branches update an open fix PR in place" 'grep -qF "git push origin fix/<key>" "$B" && grep -qF "only after MERGED or CLOSED" "$B"'
 check "qa passes the open fix PRs to the reviewer and QA" 'grep -qF "open fix PRs" "$Q" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-qa.md"'
 # Ruling Q: a bug fix stacks on its story's open fix branch.
-check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c fix/<bug key> fix/<story key>" "$B" && grep -qF "Merge after #<n>" "$B"'
+check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c fix/<bug key> <open fix branch>" "$B" && grep -qF "Merge after #<n>" "$B"'
 check "qa finds a docs PR on GitHub before creating one" 'grep -qF "gh pr list --head docs/<EPIC> --state all" "$Q"'
 check "run-log branch filters tolerate events without a branch" '! grep -qF "(.branch | startswith" "$B" "$Q" && grep -qF "(.branch // \"\" | startswith(\"fix/\"))" "$B"'
 check "release records its question when nothing changed under force-app" 'grep -qF "nothing changed under \`force-app\`" "$R" && grep -F "nothing changed under" "$R" | grep -qF "sf-adsd state await question" && grep -F "nothing changed under" "$R" | grep -qF "all of \`force-app\`"'
 check "release stops without stash, reset or force when git refuses" 'grep -qF "do not stash, reset or force" "$R"'
 check "setup finds the exclude file with git rev-parse and ends it with a newline" 'grep -qF "git rev-parse --git-path info/exclude" "$PLUGIN/skills/setup/SKILL.md" && grep -qF "ends with a newline" "$PLUGIN/skills/setup/SKILL.md"'
+# Final review fixes.
+# A dependant of a dropped story is rebuilt on a new branch from a base without the dropped story, whatever its PR state.
+check "build rebuilds a dependant of a dropped story on a new branch whatever its PR state" 'grep -qF "whatever its PR state" "$B" && grep -qF "Replaces #<old> — close it without merging" "$B"'
+check "gate.md rebuilds dependants from a base without the dropped story and lists the PRs to close" 'grep -qF "from its base without the dropped story" "$G" && grep -qF "old PRs" "$G" && ! grep -qF "from the integration branch, with a new PR" "$G"'
+check "a reopened gate 3 runs its steps from the start" '! grep -qF "steps 3 to 5 run then" "$G" && grep -qF "runs its steps from the start" "$G"'
+# The clean check covers tracked and untracked files under force-app only, after every commit path.
+check "build checks force-app for tracked and untracked leftovers on every commit path" '! grep -qF "no changed tracked files" "$B" && [[ "$(grep -cF "git status --short -- force-app" "$B")" -ge 3 ]]'
+# One jq call finds a PR's branch, tolerating events without one.
+check "gate.md finds a PR's branch with one jq call" '! grep -qF "| tail -1" "$G" && grep -qF "jq -rs --arg u" "$G" && grep -qF ".branch // \"\"" "$G"'
+# A failed deploy check starts a fix round (Ruling F) with fix/<story key> branches.
+check "release starts a fix round on fix/<story key> branches after a failed deploy check" 'grep -qF "fix/<story key>" "$R" && grep -qF "build → gate 3 → qa → gate 4 → release → gate 5" "$R" && ! grep -qF "then \`/sf-adsd:qa\`)" "$R"'
+check "build lists a failed deploy check among its Start cases" 'sed -n "/^## Start/,/^## Each story/p" "$B" | grep -qF "failed deploy check"'
+# Ruling Q: a bug fix stacks on the story's latest open fix branch, whatever its key.
+check "a bug fix stacks on the story's latest open fix branch of any key" 'grep -qF "latest open fix branch" "$B" && grep -qF "of any key" "$B"'
