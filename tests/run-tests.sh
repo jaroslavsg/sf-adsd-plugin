@@ -9,8 +9,8 @@ CLI="$PLUGIN/scripts/sf-adsd"
 FIXTURES="$PLUGIN/tests/fixtures"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sf-adsd-tests.XXXXXX")" || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
-export PATH="$PLUGIN/tests/fake-bin:$PATH" FAKE_SF_LOG="$TMP/sf.log" FAKE_GH_LOG="$TMP/gh.log"
-export FAKE_SF_SCENARIO=/dev/null FAKE_GH_SCENARIO=/dev/null
+export PATH="$PLUGIN/tests/fake-bin:$PATH" FAKE_SF_LOG="$TMP/sf.log" FAKE_GH_LOG="$TMP/gh.log" FAKE_CURL_LOG="$TMP/curl.log"
+export FAKE_SF_SCENARIO=/dev/null FAKE_GH_SCENARIO=/dev/null FAKE_CURL_SCENARIO=/dev/null
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 
 PASSED=0 FAILED=0
@@ -20,7 +20,7 @@ failed() { echo "FAIL  $1"; echo "$2" | sed 's/^/      /'; FAILED=$((FAILED + 1)
 # run <sf-scenario-file> <command...>: runs the command, keeps exit code in RC and output in OUT.
 run() {
   local scenario="$1"; shift
-  : > "$FAKE_SF_LOG"; : > "$FAKE_GH_LOG"
+  : > "$FAKE_SF_LOG"; : > "$FAKE_GH_LOG"; : > "$FAKE_CURL_LOG"
   export FAKE_SF_SCENARIO="$scenario"
   OUT="$("$@" 2>&1)"; RC=$?
 }

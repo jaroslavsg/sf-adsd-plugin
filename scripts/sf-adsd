@@ -13,6 +13,7 @@
 #   sf-adsd test-classes                                                 Apex test classes this run added or changed
 #   sf-adsd tokens                                                       Claude's own token use in this run
 #   sf-adsd settings                                                     writes .claude/settings.json for the run
+#   sf-adsd diagram [<type>] [--no-check]                                diagram source on stdin (Mermaid by default) to a Kroki image URL, checked
 #   sf-adsd root                                                         prints the plugin folder
 set -uo pipefail
 SF_ADSD_HOME="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,6 +38,7 @@ case "$cmd" in
   test-classes) test_classes_main "$@" ;;
   tokens) tokens_main "$@" ;;
   settings) settings_main "$@" ;;
+  diagram) diagram_main "$@" ;;
   root) printf '%s\n' "$SF_ADSD_HOME" ;;
   *) echo "Unknown command: $cmd" >&2; usage >&2; exit 2 ;;
 esac

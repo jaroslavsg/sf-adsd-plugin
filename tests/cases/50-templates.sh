@@ -6,6 +6,6 @@ check "settings template knows both marketplaces" '[[ "$(jq -r "[.extraKnownMark
 check "settings template denies pushes to main" 'jq -e ".permissions.deny | index(\"Bash(git push*main*)\")" "$S" >/dev/null'
 check "settings template denies force pushes" 'jq -e ".permissions.deny | index(\"Bash(git push --force*)\")" "$S" >/dev/null'
 check "settings template allows the Atlassian server" 'jq -e ".permissions.allow | index(\"mcp__plugin_sf-adsd_atlassian\")" "$S" >/dev/null'
-check "run config template is valid JSON" 'jq -e ".orgAlias == \"\" and .jira.projectKey == \"\"" "$PLUGIN/templates/run-folder/sf-adsd.json" >/dev/null'
+check "run config template is valid JSON" 'jq -e ".orgAlias == \"\" and .jira.projectKey == \"\" and .diagrams.renderer == \"https://kroki.io\" and (has(\"confluence\") | not)" "$PLUGIN/templates/run-folder/sf-adsd.json" >/dev/null'
 check "fallback MCP template is valid JSON" 'jq -e ".mcpServers.atlassian.url | startswith(\"https://mcp.atlassian.com/\")" "$PLUGIN/templates/run-folder/mcp.json" >/dev/null'
 check "setup skill exists and is user-only" 'grep -q "^disable-model-invocation: true" "$PLUGIN/skills/setup/SKILL.md"'

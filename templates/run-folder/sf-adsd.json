@@ -2,6 +2,6 @@
   "orgAlias": "",
   "deployCheckOrgAlias": "",
   "jira": { "site": "", "projectKey": "" },
-  "confluence": { "spaceKey": "" },
+  "diagrams": { "renderer": "https://kroki.io" },
   "git": { "branch": "" }
 }
