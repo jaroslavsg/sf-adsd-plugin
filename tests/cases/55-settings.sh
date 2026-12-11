@@ -19,5 +19,7 @@ check "settings keep other keys and plugins" 'jq -e ".model == \"keep-me\" and .
 check "settings add the template rules once" '[[ "$(jq "[.permissions.allow[] | select(. == \"Bash(git status*)\")] | length" "$R")" == 1 ]] && jq -e ".permissions.deny | index(\"Bash(git push --force*)\")" "$R" >/dev/null'
 check "settings allow sf only on the run's orgs" 'jq -e "[\"Bash(sf * --target-org practice-org)\", \"Bash(sf * --target-org practice-org *)\", \"Bash(sf * -o practice-org *)\", \"Bash(sf * --target-org=practice-org *)\", \"Bash(sf * --target-org practice-check *)\"] - .permissions.allow == []" "$R" >/dev/null'
 check "settings allow no sf rule that matches a longer alias" '! jq -e ".permissions.allow[] | select(test(\"practice-org\\\\*\"))" "$R" >/dev/null'
+check "settings allow switching to the run's integration branch" 'jq -e ".permissions.allow | index(\"Bash(git switch run/test)\")" "$R" >/dev/null'
+check "settings allow no switch rule for any run/ branch" '! jq -e ".permissions.allow | index(\"Bash(git switch run/*)\")" "$R" >/dev/null'
 run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
 check "settings can run twice without duplicates" '[[ "$(jq ".permissions.allow | length" "$R")" == "$(jq ".permissions.allow | unique | length" "$R")" ]]'
