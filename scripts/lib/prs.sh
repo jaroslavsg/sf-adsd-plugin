@@ -2,17 +2,19 @@
 
 # prs_events <build|qa>: the latest `pr` event per branch, one JSON line each. A PR logged while the
 # stage was the gate that follows the stage counts for that stage (build: build, gate3; qa: qa, gate4).
-# Left out: stories with a `story_dropped` event, and a story's earlier `feature/` branches once it was
-# rebuilt on another (`feature/<KEY>-2`). Sets PRS_LINES. When the log cannot be read, prints the jq
-# error and exits 3 (never "no PRs").
+# Left out: stories with a `story_dropped` event, and every PR but the latest per branch prefix
+# (feature/, fix/, docs/) and key (`story`: the story, bug or finding key), so a story rebuilt on
+# `feature/<KEY>-2` or a fix redone on `fix/<key>-2` replaces the earlier PR. Sets PRS_LINES.
+# When the log cannot be read, prints the jq error and exits 3 (never "no PRs").
 prs_events() {
   local err="$LOG_DIR/.prs-err.$$"
   if ! PRS_LINES="$(jq -sc --arg a "$1" --arg b "$2" '
     [.[] | select(.type == "story_dropped") | .story] as $dropped
     | [.[] | select(.type == "pr" and (.stage == $a or .stage == $b))
         | select((.story // "") as $s | [$dropped[] | select(. == $s)] | length == 0)] as $prs
-    | (reduce ($prs[] | select((.branch // "") | startswith("feature/"))) as $e ({}; .[$e.story // ""] = $e.branch)) as $latest
-    | [$prs[] | select(((.branch // "") | startswith("feature/") | not) or .branch == $latest[.story // ""])]
+    | def group: (.story // "") as $k | (.branch // "") | capture("^(?<p>feature|fix|docs)/") | .p + " " + $k;
+    (reduce ($prs[] | select(group)) as $e ({}; .[$e | group] = $e.branch)) as $latest
+    | [$prs[] | select(([group] | length == 0) or .branch == $latest[group])]
     | reduce .[] as $e ({}; .[($e.branch // $e.url // "")] = $e) | .[]' "$LOG_DIR/run.jsonl" 2>"$err")"; then
     echo "sf-adsd: cannot read the run log: $(tr '\n' ' ' < "$err")" >&2; rm -f "$err"; exit 3
   fi

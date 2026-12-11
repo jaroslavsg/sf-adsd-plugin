@@ -149,3 +149,24 @@ ev PRAC-4 "$U2" fix/PRAC-4 "$SHA_A"
 cli "$CLI" prs build
 expect "a fix branch of the same story is still listed" 0 "MERGED PRAC-4 $U2"
 export FAKE_GH_SCENARIO=/dev/null
+
+# Fix PRs: the latest per fix key replaces an earlier closed one; different keys are both listed.
+new_run_folder
+LOG="$RUN/.sf-adsd/log/run.jsonl"
+bash -c 'cd "$1" && "$2" state init --model m' _ "$RUN" "$CLI" >/dev/null
+st qa
+ev BUG-1 "$U3" fix/BUG-1 "$SHA_A"
+scenario MERGED "$SHA_A" CLOSED UNKNOWN
+cli "$CLI" prs qa
+expect "a closed fix PR is listed" 0 "CLOSED BUG-1 $U3"
+ev BUG-1 "$U4" fix/BUG-1-2 "$SHA_A"
+cli "$CLI" prs qa
+expect "a fix redone on fix/<key>-2 replaces the closed one" 0 "MERGED BUG-1 $U4" "$U3"
+ev BUG-2 "$U2" fix/BUG-2 "$SHA_A"
+cli "$CLI" prs qa
+expect "fix PRs for two keys are both listed (first)" 0 "MERGED BUG-1 $U4"
+expect "fix PRs for two keys are both listed (second)" 0 "MERGED BUG-2 $U2"
+ev EPIC-1 "$U5" docs/EPIC-1 "$SHA_A"
+cli "$CLI" prs qa
+expect "a docs PR is listed beside the fix PRs" 1 "OPEN EPIC-1 $U5"
+export FAKE_GH_SCENARIO=/dev/null
