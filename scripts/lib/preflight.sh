@@ -92,8 +92,13 @@ preflight_local_branch() {
     pf FAIL "local branch" "origin/$b not fetched; run: git fetch origin"
     return 0
   fi
-  n="$(git -C "$RUN_DIR" rev-list --count "origin/$b..$b" 2>/dev/null)"
-  if [[ -n "$n" && "$n" != 0 ]]; then
+  if ! git -C "$RUN_DIR" rev-parse --verify -q "refs/heads/$b" >/dev/null 2>&1; then
+    pf FAIL "local branch" "$b does not exist locally; run: git switch $b"
+    return 0
+  fi
+  if ! n="$(git -C "$RUN_DIR" rev-list --count "refs/remotes/origin/$b..refs/heads/$b" 2>/dev/null)" || [[ -z "$n" ]]; then
+    pf FAIL "local branch" "cannot compare $b with origin/$b"
+  elif [[ "$n" != 0 ]]; then
     pf FAIL "local branch" "$b has $n commits not on origin/$b; push them or start from origin/$b"
   else
     pf PASS "local branch" "$b matches origin/$b"

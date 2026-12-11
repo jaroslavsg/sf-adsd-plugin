@@ -89,6 +89,11 @@ run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
 expect "preflight says to fetch when origin branch is unknown" 1 "origin/run/test not fetched; run: git fetch origin"
 
 pf_folder
+git -C "$RUN" switch -q -c other && git -C "$RUN" branch -q -D run/test
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "preflight fails when the integration branch is not checked out locally" 1 "FAIL  local branch: run/test does not exist locally; run: git switch run/test" "matches origin"
+
+pf_folder
 git -C "$RUN" add -f sf-adsd.json && git -C "$RUN" commit -qm "oops"
 git -C "$RUN" update-ref refs/remotes/origin/run/test HEAD
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
