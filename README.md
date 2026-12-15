@@ -24,7 +24,7 @@ Someone has prepared the run folder for you (see [docs/run-preparer.md](docs/run
 2. When Claude Code offers to install the plugins the folder's settings name, accept. If it does not offer, run these in a terminal in the run folder, then restart Claude Code there:
 
    ```bash
-   claude plugin marketplace add jaroslavsg/sf-adsd-plugin
+   claude plugin marketplace add ideaport-riga/ai-driven-sf-delivery
    claude plugin install sf-adsd@sf-adsd --scope project
    ```
 

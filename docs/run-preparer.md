@@ -23,7 +23,7 @@ The plugin creates none of these; each run has its own.
 2. Install the plugin for this folder only, in a terminal in the folder, then restart Claude Code:
 
    ```bash
-   claude plugin marketplace add jaroslavsg/sf-adsd-plugin
+   claude plugin marketplace add ideaport-riga/ai-driven-sf-delivery
    claude plugin install sf-adsd@sf-adsd --scope project
    ```
 3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key and the integration branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), keeps the run files out of git (`.git/info/exclude`) and runs the readiness check. Nothing is committed. The Confluence space is not asked here: the run asks for it at its start. `sf-adsd.json` also holds `diagrams.renderer` (default `https://kroki.io`; point it at a self-hosted Kroki for client work).
