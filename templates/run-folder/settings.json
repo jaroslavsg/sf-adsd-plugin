@@ -3,7 +3,7 @@
     "sf-adsd": {
       "source": {
         "source": "github",
-        "repo": "jaroslavsg/sf-adsd-plugin"
+        "repo": "ideaport-riga/ai-driven-sf-delivery"
       }
     },
     "salesforce": {
