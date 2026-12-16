@@ -16,6 +16,7 @@ argument-hint: "[change request]"
    - two stories list the same file in `components` and neither depends on the other, directly or through other stories in `depends on` (their branches would both change the file, and the second PR would conflict);
    - a `depends on` names a story that is not earlier in the build order, or a key that is not in the run;
    - the data model and access story is not first, or the pages and layouts story is not last (when the run has them).
+   - `sf-adsd design-section` finds no `.sf-adsd/design-page.md`, or a row's `design sections` names a heading it cannot find (`sf-adsd design-section "<heading>"` exits 1): the developers read their sections from that file.
 6. Write the branch plan under `## Branch plan` in `.sf-adsd/design.md`, from the build order. Every branch is `feature/<KEY>`. A story with no `depends on` starts from the integration branch (`git.branch`); a story with one starts from that story's branch; a story with several (usually the pages story) starts from a local merge of their branches. For example:
 
    ```

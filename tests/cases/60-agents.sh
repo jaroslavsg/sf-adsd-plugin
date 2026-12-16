@@ -24,17 +24,34 @@ check "no domain-specific words in agents, skills or templates" '[[ -z "$hits" ]
 # The analyst reads done and open Jira work and the run's Confluence space.
 check "the analyst reads done Jira issues" 'grep -q "statusCategory = Done" "$PLUGIN/agents/sf-analyst.md"'
 check "the analyst excludes the run's own issues from open work" 'grep -qF "(labels IS EMPTY OR labels != sf-adsd)" "$PLUGIN/agents/sf-analyst.md"'
-check "the analyst searches the run's Confluence space" 'grep -q "searchConfluenceUsingCql" "$PLUGIN/agents/sf-analyst.md"'
+check "the analyst searches the run's Confluence space" 'grep -q "searchConfluence" "$PLUGIN/agents/sf-analyst.md"'
 check "the analyst returns a jira_history event" 'grep -q "jira_history" "$PLUGIN/agents/sf-analyst.md"'
 check "the customizations table has a Jira column" 'grep -qF "| Jira" "$PLUGIN/agents/sf-analyst.md"'
 # The architect adds the technical stories, a build order with components and dependencies, and rendered diagrams.
 A="$PLUGIN/agents/sf-architect.md"
-for t in "Technical:" "depends on" "components" "sf-adsd diagram" "parentId" "createJiraIssue" "getContentFormatGuide" "language-mermaid"; do
+for t in "Technical:" "depends on" "components" "sf-adsd diagram" "parentContentId" "createJiraIssue" "getContentFormatGuide" "language-mermaid"; do
   check "the architect contains: $t" 'grep -qF -- "$t" "$A"'
 done
 check "the architect's build order has the columns the gate and build rely on" 'grep -qF "key | layers | main object | components | depends on | design sections" "$A"'
 check "the architect finds its technical stories again on a re-run" 'grep -qF "summary ~ \"Technical:\"" "$A"'
 check "the architect no longer plans access as build step 1" '! grep -qF "Plan access first" "$A"'
+# 0.4.0: only the plugin's own Atlassian server, local design sections, build notes, Salesforce notes.
+old="$(grep -rnE 'getConfluencePage|createConfluencePage|updateConfluencePage|addCommentToJiraIssue|getTransitionsForJiraIssue|searchConfluenceUsingCql|getVisibleJiraProjects|getConfluenceSpaces|createIssueLink' "$PLUGIN/agents" "$PLUGIN/skills" | grep -v toolName)"
+check "agents and skills name no tool of the old Atlassian connector" '[[ -z "$old" ]] || { echo "$old"; false; }'
+for a in $AGENTS; do
+  check "$a uses only the plugin's Atlassian server" 'grep -qF "mcp__plugin_sf-adsd_atlassian__" "$PLUGIN/agents/$a.md"'
+done
+for a in sf-config-dev sf-apex-dev sf-lwc-dev; do
+  check "$a reads its design sections from the local copy" 'grep -qF "sf-adsd design-section" "$PLUGIN/agents/$a.md"'
+  check "$a reads the build notes" 'grep -qF ".sf-adsd/build-notes.md" "$PLUGIN/agents/$a.md"'
+  check "$a returns what it learned" 'grep -q "^learned:" "$PLUGIN/agents/$a.md"'
+done
+check "the apex developer takes a chain of stories with a branch plan" 'grep -qF "<KEY> → <branch> → <base>" "$PLUGIN/agents/sf-apex-dev.md"'
+check "the apex developer sends email outside the save" 'grep -qF "Queueable" "$PLUGIN/agents/sf-apex-dev.md"'
+check "the config developer knows the Path master record type" 'grep -qF "__MASTER__" "$PLUGIN/agents/sf-config-dev.md"'
+check "the architect writes the design's Markdown copy" 'grep -qF ".sf-adsd/design-page.md" "$A"'
+check "the tech writer updates pages with a snapshot token" 'grep -qF "snapshotToken" "$PLUGIN/agents/sf-tech-writer.md"'
+check "the reviewer does not call the run's own failures pre-existing" 'grep -qF "never \`preexisting_test_failures\`" "$PLUGIN/agents/sf-reviewer.md"'
 T="$PLUGIN/templates/confluence/technical-design.md"
 for t in "erDiagram" "Data model" "depends on" "components" "adds nothing"; do
   check "the design template contains: $t" 'grep -qF -- "$t" "$T"'
@@ -49,13 +66,13 @@ check "sf-config-dev takes a branch plan for grouped stories" 'grep -qF "branch 
 for a in sf-config-dev sf-apex-dev sf-lwc-dev; do
   check "$a never pushes" 'grep -qi "never push" "$PLUGIN/agents/$a.md"'
 done
-check "sf-apex-dev and sf-lwc-dev never switch branches" 'grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-apex-dev.md" && grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-lwc-dev.md"'
+check "sf-lwc-dev never switches branches, sf-apex-dev only as a branch plan says" 'grep -qF "Never push, switch branches" "$PLUGIN/agents/sf-lwc-dev.md" && grep -qF "Switch branches only as a branch plan says" "$PLUGIN/agents/sf-apex-dev.md" && grep -qF "Never push" "$PLUGIN/agents/sf-apex-dev.md"'
 # Review & QA: dropped stories are left out, technical stories are checked, the notes go on the docs/ branch, the how-it-works page has a diagram.
 check "sf-qa skips dropped stories" 'grep -qF "dropped" "$PLUGIN/agents/sf-qa.md"'
 check "sf-qa checks the technical stories' criteria" 'grep -qF "Technical:" "$PLUGIN/agents/sf-qa.md"'
 check "sf-reviewer diffs from the build base on the integration branch" 'grep -qF "integration branch" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "dropped" "$PLUGIN/agents/sf-reviewer.md"'
 W="$PLUGIN/agents/sf-tech-writer.md"
-for t in "sf-adsd diagram" "parentId" "docs/<EPIC-KEY>" "language-mermaid" "getContentFormatGuide"; do
+for t in "sf-adsd diagram" "parentContentId" "docs/<EPIC-KEY>" "language-mermaid" "getContentFormatGuide"; do
   check "the tech writer contains: $t" 'grep -qF -- "$t" "$W"'
 done
 check "the how-it-works template has a user-view diagram" 'grep -qF "sf-adsd diagram" "$PLUGIN/templates/confluence/how-it-works.md" && grep -qF "language-mermaid" "$PLUGIN/templates/confluence/how-it-works.md"'

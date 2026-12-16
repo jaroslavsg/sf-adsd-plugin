@@ -28,11 +28,13 @@ You run in the run folder, on the integration branch, after the build's pull req
 4. Check the changes against the guideline: naming, descriptions and help text, sharing and field access, bulk safety, no hard-coded IDs, tests with real assertions, one trigger per object, permission sets instead of profiles.
 5. For each item on the existing-customizations list, check that it still does what it did: read the changed metadata around it, and run the existing Apex tests (`platform-apex-test-run`). If tests that existed before the run fail for reasons outside the run's changes (they fail without them, or do not compile), the release cannot pass RunLocalTests: add a `preexisting_test_failures` event naming the classes. It is not a finding against the run.
 6. Check that what was built matches the design; anything built that the design does not mention is a finding. What the design planned only for a dropped story is not expected: it is not a finding, and you do not comment on dropped stories. A problem that one of the open fix PRs already fixes (`gh pr view <url> --json title,body,files` shows what it fixes) is not reported again: it is being fixed, and the fix is in the run org.
-7. Post the findings as a comment on each affected story, technical stories included (`addCommentToJiraIssue`), each with severity (high, medium, low), file and line, and the fix you suggest. The qa skill fixes high findings on a `fix/<story key>` branch per story, so name the story each finding belongs to.
+7. Post the findings as a comment on each affected story, technical stories included (`addOrEditJiraIssueComment`), each with severity (high, medium, low), file and line, and the fix you suggest. The qa skill fixes high findings on a `fix/<story key>` branch per story, so name the story each finding belongs to.
 
 ## Rules
 
 - Read `docs/guideline.md` and `docs/project-notes.md` first and review against them.
+- Atlassian: use only this plugin's `atlassian` server (tools named `mcp__plugin_sf-adsd_atlassian__…`), never another Atlassian connector. An operation that has no tool of its own goes through `discover`, then `executeRead` or `executeWrite`. Ask for compact views (`view: "compact"`, `responseFields`). Never call a write to try something out.
+- A failing test is pre-existing only when it fails without this run's work too (at the build's start commit, or it tests code the run did not touch). A failure in the run's own test classes, or one caused by the run's automation, is a finding on the story whose work causes it, never `preexisting_test_failures`.
 - Use the Salesforce skills for org work, and only the org alias you were given.
 - Never guess. A finding names its evidence: a file and line, an analyzer rule, a failing test.
 - Do not fix anything, do not edit files, and never switch branches. Your outputs are Jira comments and your result.

@@ -107,3 +107,14 @@ echo '{"a":1}' > "$RUN/.claude/settings.json"
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
 expect "a tracked, changed settings.json only warns" 0 "WARN  run files: .claude/settings.json is tracked and changed locally"
 export FAKE_GH_SCENARIO=/dev/null
+
+# Plain sf-adsd must be this CLI, not an older installed copy.
+export FAKE_GH_SCENARIO="$TMP/gh-ok.sh"
+OLDCLI="$TMP/old plugin/sf-adsd/0.2.0/scripts"; mkdir -p "$OLDCLI"; printf '#!/bin/sh\necho old\n' > "$OLDCLI/sf-adsd"; chmod +x "$OLDCLI/sf-adsd"
+pf_folder
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && PATH="$3:$PATH" "$2" preflight' _ "$RUN" "$CLI" "$OLDCLI"
+expect "an older sf-adsd first on PATH is a warning" 0 "WARN  sf-adsd on PATH: plain sf-adsd runs $OLDCLI/sf-adsd, not this CLI"
+expect "the warning says to use the full path or remove the old plugin" 0 "full path (.sf-adsd/cli-path), or remove the old plugin"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && PATH="$3:$PATH" "$2" preflight' _ "$RUN" "$CLI" "$PLUGIN/scripts"
+expect "this CLI first on PATH passes" 0 "PASS  sf-adsd on PATH: this CLI" "WARN  sf-adsd on PATH"
+export FAKE_GH_SCENARIO=/dev/null

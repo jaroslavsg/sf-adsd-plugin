@@ -60,9 +60,17 @@ hook_session_start() {
   ensure_state_dir
   [[ -f "$STATE_FILE" ]] && hand_edits_detect
   # Put the CLI on PATH for Claude's Bash commands in this session, so skills can call plain sf-adsd.
+  # PATH lines of other sf-adsd versions are removed and this one comes last, so it is first on PATH.
   if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then
-    local line; line="$(printf 'export PATH=%q:"$PATH"' "$SF_ADSD_HOME/scripts")"
-    grep -qxF -- "$line" "$CLAUDE_ENV_FILE" 2>/dev/null || printf '%s\n' "$line" >> "$CLAUDE_ENV_FILE"
+    local line other; line="$(printf 'export PATH=%q:"$PATH"' "$SF_ADSD_HOME/scripts")"
+    other='^export PATH=.*/sf-adsd/.*/scripts([:"'"'"']|$)'
+    if [[ -f "$CLAUDE_ENV_FILE" ]] && grep -vxF -- "$line" "$CLAUDE_ENV_FILE" | grep -qE -- "$other"; then
+      { grep -vxF -- "$line" "$CLAUDE_ENV_FILE" | grep -vE -- "$other"; printf '%s\n' "$line"; } > "$CLAUDE_ENV_FILE.tmp.$$" \
+        && cat "$CLAUDE_ENV_FILE.tmp.$$" > "$CLAUDE_ENV_FILE"
+      rm -f "$CLAUDE_ENV_FILE.tmp.$$"
+    elif ! grep -qxF -- "$line" "$CLAUDE_ENV_FILE" 2>/dev/null; then
+      printf '%s\n' "$line" >> "$CLAUDE_ENV_FILE"
+    fi
   fi
   printf '%s\n' "$cli" > "$RUN_DIR/.sf-adsd/cli-path"
   if [[ -f "$STATE_FILE" && "$(current_stage)" == done ]]; then

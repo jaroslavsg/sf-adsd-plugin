@@ -35,7 +35,7 @@ The run's notes live in `.sf-adsd/` (never committed):
 ## Start or resume
 
 1. Read `sf-adsd.json`. Run `sf-adsd state get .stage`.
-2. If it fails with "not initialised": this is a new run. If no request was given, ask for it. Save it to `.sf-adsd/request.md` (with the Write tool). Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
+2. If it fails with "not initialised": this is a new run. If this session already holds other work (a long conversation before the request), suggest once that the person starts the run in a fresh session (`/clear`, then the same request): every step of a run re-reads the whole conversation, so a long one makes each step costlier. Go on if they prefer to stay. If no request was given, ask for it. Save it to `.sf-adsd/request.md` (with the Write tool). Run `sf-adsd state init --model <your exact model id>`, then do **setup** below.
 3. If a run exists and a request was given with this command, compare the request with `.sf-adsd/request.md`. Never resume an old run for a new request without asking:
    - The same request (or no request given): resume, as in step 4.
    - A different request, and the old run is at `done`: tell the person the old run is finished and its notes are archived, run `sf-adsd state archive`, and start the new run as in step 2.
@@ -61,7 +61,7 @@ The run's notes live in `.sf-adsd/` (never committed):
 | gate4 | `gate.md`, gate 4 |
 | release | `/sf-adsd:release`, which ends with gate5 |
 | gate5 | `gate.md`, gate 5 |
-| done | `sf-adsd tokens`, `sf-adsd state stage-start done`, then `/sf-adsd:status` |
+| done | `sf-adsd tokens` (show the person its weighted totals by stage and agent, and the largest tool results), `sf-adsd state stage-start done`, then `/sf-adsd:status` |
 
 Run each stage by invoking its skill. When a stage ends, go straight to the next one; stop only at a gate or a question.
 
@@ -69,13 +69,13 @@ Run each stage by invoking its skill. When a stage ends, go straight to the next
 
 1. `sf-adsd state stage-start setup`.
 2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`; the `origin` remote, the integration branch on it, and a local integration branch that matches `origin` must be fixed now, because every story branch starts from it and every pull request goes into it), wait, and run it again.
-3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `getVisibleJiraProjects` shows `jira.projectKey`. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
+3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `searchJiraIssuesUsingJql` with `project = <jira.projectKey>` and `maxResults: 1` runs without an error (an error means the project is missing or not visible). Use only the tools of this plugin's own `atlassian` server, never another Atlassian connector, here and in every stage. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
 4. The Confluence space. If `sf-adsd state get .confluence.parent_page_id` already prints an id (setup is being resumed), skip to step 6. Otherwise look for the space the previous run in this folder used: find `.sf-adsd/archive/*/state.json` with the Glob tool, and read the one with the newest run id (the folder names sort by time) with the Read tool; its `confluence.space` is the suggestion. Ask, as a question (record it with `sf-adsd state await question` first):
 
    > Which Confluence space should this run's pages go to? Reply with its key<, or **ok** for `<previous key>`, the space the last run used>.
 
    Offer the previous key only as a suggestion; never use it without the person's reply.
-5. Check the space with `getConfluenceSpaces` (by its key). If it does not exist, say so and ask again. Then create the run's parent page in the space root with `createConfluencePage`: title `<run id>: <first line of the request>` (`sf-adsd state get .run_id`), HTML body of one paragraph saying it holds the pages of this sf-adsd run and is renamed after the epic at refinement. If the page cannot be created, tell the person the run user cannot write in that space and ask for another key or for access. Record both: `sf-adsd state confluence <space key> <page id>`.
+5. Check the space with `executeRead`, `name: "getConfluenceSpace"`, `inputs: {"spaceIdOrKey": "<key>"}`; keep its numeric id. If it does not exist, say so and ask again. Then create the run's parent page in the space root with `createConfluenceContent` (`contentType: "page"`, `parent: {"spaceId": "<numeric space id>"}`): title `<run id>: <first line of the request>` (`sf-adsd state get .run_id`), HTML body of one paragraph saying it holds the pages of this sf-adsd run and is renamed after the epic at refinement. If the page cannot be created, tell the person the run user cannot write in that space and ask for another key or for access. Record both: `sf-adsd state confluence <space key> <page id>`.
 6. `sf-adsd state stage-end setup done`, then tell the person the run has started and what happens next: Claude studies the org and writes the stories, then asks them to check the stories.
 
 ## Questions to the person

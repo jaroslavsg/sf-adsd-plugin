@@ -14,6 +14,7 @@ preflight_main() {
   for tool in jq git sf gh; do
     if command -v "$tool" >/dev/null 2>&1; then pf PASS "tool $tool" "found"; else pf FAIL "tool $tool" "not installed"; fi
   done
+  preflight_cli_on_path
   if ! jq -e 'type == "object"' "$cfg" >/dev/null 2>&1; then
     pf FAIL "config sf-adsd.json is not valid JSON" "$cfg"
     echo "Preflight FAILED"; exit 1
@@ -42,6 +43,22 @@ preflight_main() {
   preflight_local_branch
   preflight_run_files
   if [[ $PF_FAILED == 0 ]]; then echo "Preflight PASSED"; else echo "Preflight FAILED"; exit 1; fi
+}
+
+# preflight_cli_on_path: plain `sf-adsd` must be this CLI, not an older installed copy first on PATH.
+preflight_cli_on_path() {
+  local cli="$SF_ADSD_HOME/scripts/sf-adsd" found real mine
+  if ! found="$(command -v sf-adsd 2>/dev/null)" || [[ -z "$found" ]]; then
+    pf PASS "sf-adsd on PATH" "not on PATH; call it by its full path (.sf-adsd/cli-path): $cli"
+    return 0
+  fi
+  real="$(cd "$(dirname "$found")" 2>/dev/null && pwd -P)/$(basename "$found")"
+  mine="$(cd "$(dirname "$cli")" && pwd -P)/sf-adsd"
+  if [[ "$real" == "$mine" ]]; then
+    pf PASS "sf-adsd on PATH" "this CLI"
+  else
+    pf WARN "sf-adsd on PATH" "plain sf-adsd runs $found, not this CLI ($cli). Call this CLI by its full path (.sf-adsd/cli-path), or remove the old plugin"
+  fi
 }
 
 # github_slug <remote url>: prints owner/repo for a github.com URL (https, ssh or git@), else returns 1.
