@@ -62,36 +62,116 @@ hand_edits_detect() {
 }
 
 # tokens_main: Claude's own token use, from the session transcripts named in prompts.jsonl and their
-# subagent transcripts. Each API message counts once (a message is written once per content block).
+# subagent transcripts. Counts each API message once (a message is written once per content block),
+# and only messages from the run's start on. Splits the use by stage, by agent and by tool result,
+# with approximate price weights to rank what costs the most. Writes .sf-adsd/log/tokens.json.
 tokens_main() {
   require_run_folder; require_state
-  local files=() missing=() t s
+  local files=() missing=() t s meta name who='{}' n
   while IFS= read -r t; do
     [[ -n "$t" ]] || continue
     if [[ -f "$t" ]]; then
       files+=("$t")
-      for s in "${t%.jsonl}"/subagents/*.jsonl; do [[ -f "$s" ]] && files+=("$s"); done
+      for s in "${t%.jsonl}"/subagents/*.jsonl; do
+        [[ -f "$s" ]] || continue
+        files+=("$s"); meta="${s%.jsonl}.meta.json"; name="$(basename "$s" .jsonl)"
+        who="$(jq -c --arg f "$s" --arg n "$name" --slurpfile m <(jq -c . "$meta" 2>/dev/null || echo '{}') \
+          '.[$f] = "\($m[0].agentType // "agent") (\($m[0].description // $n))"' <<<"$who")"
+      done
     else
       missing+=("$t"); echo "missing: $t"
     fi
   done < <(jq -r '.transcript_path // empty' "$LOG_DIR/prompts.jsonl" 2>/dev/null | sort -u)
-  local usage='[]'
-  if [[ ${#files[@]} -gt 0 ]]; then
-    usage="$(cat "${files[@]}" | jq -R 'fromjson? | select(.type == "assistant" and .message.usage != null)
-      | {id: .message.id, model: (.message.model // "unknown"), u: .message.usage}' | jq -s 'unique_by(.id)')"
-  fi
+  n=${#files[@]}
+  [[ $n -gt 0 ]] || files=(/dev/null)
   local missing_json='[]'
   [[ ${#missing[@]} -gt 0 ]] && missing_json="$(printf '%s\n' "${missing[@]}" | jq -R . | jq -s .)"
-  jq -n --argjson rows "$usage" --argjson missing "$missing_json" --arg n "${#files[@]}" '
-    def sums: {input_tokens: (map(.u.input_tokens // 0) | add // 0),
-               output_tokens: (map(.u.output_tokens // 0) | add // 0),
-               cache_creation_input_tokens: (map(.u.cache_creation_input_tokens // 0) | add // 0),
-               cache_read_input_tokens: (map(.u.cache_read_input_tokens // 0) | add // 0)};
-    {models: ($rows | group_by(.model) | map({key: .[0].model, value: sums}) | from_entries),
-     total: ($rows | sums), transcripts: ($n | tonumber), missing: $missing}' > "$LOG_DIR/tokens.json"
-  jq -r '(.models | to_entries[] | "\(.key): input \(.value.input_tokens), output \(.value.output_tokens), cache write \(.value.cache_creation_input_tokens), cache read \(.value.cache_read_input_tokens)"),
-         "Total: input \(.total.input_tokens), output \(.total.output_tokens), cache write \(.total.cache_creation_input_tokens), cache read \(.total.cache_read_input_tokens) (\(.transcripts) transcripts)"' "$LOG_DIR/tokens.json"
+  # One pass over all transcripts: usage rows of assistant messages and the size of each tool result,
+  # named after the tool_use it answers.
+  jq -nR --argjson who "$who" --argjson missing "$missing_json" --arg n "$n" --slurpfile state "$STATE_FILE" "$JQ_TOKENS" \
+    "${files[@]}" > "$LOG_DIR/tokens.json.tmp" && mv "$LOG_DIR/tokens.json.tmp" "$LOG_DIR/tokens.json"
+  jq -r "$JQ_TOKENS_REPORT" "$LOG_DIR/tokens.json"
 }
+
+# jq: tokens.json from the raw transcript lines (jq -nR, files as arguments).
+JQ_TOKENS='
+  def ts0: if type == "string" then sub("\\.[0-9]+"; "") else "" end;   # 11:28:40.123Z -> 11:28:40Z
+  def toolname: .name as $n | (.input // {}) as $i
+    | if $n == "Bash" then "Bash: " + ($i.description // "" | tostring | .[0:60])
+      elif $n == "Skill" then "Skill: " + ($i.skill | tostring)
+      elif ($n | test("(executeRead|executeWrite)$")) then ($n | split("__") | last) + ": " + ($i.name | tostring)
+      elif $n == "Read" then "Read: " + ($i.file_path | tostring | split("/") | last)
+      else $n end;
+  def clen: if type == "string" then length
+    elif type == "array" then map(if type == "object" and .type == "text" then (.text // "" | tostring | length) else (tojson | length) end) | add // 0
+    elif . == null then 0 else (tojson | length) end;
+  def urow: (.cache_creation // {}) as $c | ($c.ephemeral_1h_input_tokens // 0) as $w1
+    | {i: (.input_tokens // 0), o: (.output_tokens // 0), cr: (.cache_read_input_tokens // 0),
+       cc: (.cache_creation_input_tokens // 0), w1: $w1,
+       w5: ($c.ephemeral_5m_input_tokens // ((.cache_creation_input_tokens // 0) - $w1))};
+  def weighted: .i * 1 + .cr * 0.1 + .w5 * 1.25 + .w1 * 2 + .o * 5;
+  def sums: {input_tokens: (map(.i) | add // 0), output_tokens: (map(.o) | add // 0),
+             cache_creation_input_tokens: (map(.cc) | add // 0), cache_read_input_tokens: (map(.cr) | add // 0)};
+  def table($k): group_by(.[$k]) | map({name: .[0][$k], calls: length, input: (map(.i) | add),
+      output: (map(.o) | add), cache_write: (map(.w5 + .w1) | add), cache_write_5m: (map(.w5) | add),
+      cache_write_1h: (map(.w1) | add), cache_read: (map(.cr) | add), weighted: (map(weighted) | add | round)})
+    | sort_by(-.weighted);
+  ($state[0].started_at | ts0) as $start
+  | ($state[0].stages.done.started_at // null | ts0) as $end
+  | ($state[0].stages // {} | to_entries | map({name: .key, s: (.value.started_at | ts0), e: (.value.ended_at | ts0)})
+     | map(select(.s != ""))) as $stages
+  | reduce (inputs as $l | input_filename as $f | ($l | fromjson? | select(type == "object")) | {f: $f, r: .}) as $x
+      ({seen: {}, names: {}, calls: [], results: []};
+       $x.r as $r | ($r.timestamp | ts0) as $ts | ($who[$x.f] // "main session") as $w
+       | ($r.message.content // null | if type == "array" then . else [] end) as $content
+       | if $r.type == "assistant" then
+           reduce ($content[] | select(type == "object" and .type == "tool_use")) as $c (.; .names[$c.id // ""] = ($c | toolname))
+           | ($r.message.id // null) as $id
+           | if ($r.message.usage | type) == "object" and $ts >= $start and ($end == "" or $ts <= $end) and ($id == null or .seen[$id] == null) then
+               (if $id != null then .seen[$id] = true else . end)
+               | .calls += [{who: $w, ts: $ts, model: ($r.message.model // "unknown")} + ($r.message.usage | urow)]
+             else . end
+         elif $r.type == "user" and $ts >= $start and ($end == "" or $ts <= $end) then
+           reduce ($content[] | select(type == "object" and .type == "tool_result")) as $c (.;
+             .results += [{tool: (.names[$c.tool_use_id // ""] // "?"), agent: $w, chars: ($c.content | clen)}])
+         else . end)
+  | .calls as $calls | .results as $results
+  | def stage_of($t): [$stages[] | select($t >= .s and (.e == "" or $t <= .e))]
+      | if length == 0 then "between stages" else (max_by(.s) | .name) end;
+  ($calls | map(. + {stage: stage_of(.ts)})) as $calls
+  | {models: ($calls | group_by(.model) | map({key: .[0].model, value: sums}) | from_entries),
+     total: ($calls | sums), transcripts: ($n | tonumber), missing: $missing,
+     counted_from: $state[0].started_at,
+     counted_to: ($state[0].stages.done.started_at // null),
+     weights: {input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5},
+     weighted: ($calls | map(weighted) | add // 0 | round),
+     by_stage: ($calls | table("stage")),
+     by_agent: ($calls | table("who")),
+     agent_startup: ($calls | group_by(.who) | map(min_by(.ts) | {name: .who, first_call_cache_write: (.w5 + .w1)})
+       | sort_by(-.first_call_cache_write)),
+     tool_results_by_tool: ($results | map(. + {approx_tokens: (.chars / 4 | floor),
+         key: (if (.tool | startswith("Bash")) then "Bash" else .tool end)})
+       | group_by(.key) | map({tool: .[0].key, count: length, approx_tokens: (map(.approx_tokens) | add)})
+       | sort_by(-.approx_tokens)),
+     largest_tool_results: ($results | sort_by(-.chars) | .[0:8] | map(. + {approx_tokens: (.chars / 4 | floor)}))}'
+
+# jq: the readable report of tokens.json.
+JQ_TOKENS_REPORT='
+  def commas: if . >= 1000 then ((. / 1000 | floor) | commas) + "," + ((. % 1000) | tostring | ("00" + .)[-3:]) else tostring end;
+  def lpad($n): tostring | (" " * ([$n - length, 0] | max)) + .;
+  def rpad($n): tostring | .[0:$n] | . + (" " * ([$n - length, 0] | max));
+  def row: "  \(.name | rpad(58)) calls \(.calls | lpad(4))  output \(.output | commas | lpad(9))  cache write \(.cache_write | commas | lpad(11))  cache read \(.cache_read | commas | lpad(13))  weighted \(.weighted | commas | lpad(11))";
+  (.models | to_entries[] | "\(.key): input \(.value.input_tokens), output \(.value.output_tokens), cache write \(.value.cache_creation_input_tokens), cache read \(.value.cache_read_input_tokens)"),
+  "Total: input \(.total.input_tokens), output \(.total.output_tokens), cache write \(.total.cache_creation_input_tokens), cache read \(.total.cache_read_input_tokens) (\(.transcripts) transcripts)",
+  "Counted from the run start \(.counted_from)\(if .counted_to then " to the end of the run \(.counted_to)" else "" end). Weighted tokens: \(.weighted | commas) (approximate weights, only to rank what costs most: input 1, cache read 0.1, cache write 1.25 (5 min) or 2 (1 h), output 5)",
+  "By stage:", (.by_stage[] | row),
+  "By agent:", (.by_agent[] | row),
+  "Agent start-up (cache write on its first call):",
+  (.agent_startup[] | "  \(.name | rpad(58)) \(.first_call_cache_write | commas | lpad(11))"),
+  "Tool results by tool (approx tokens = chars/4):",
+  (.tool_results_by_tool[0:12][] | "  \(.tool | rpad(58)) x\(.count | tostring | rpad(4)) ~\(.approx_tokens | commas | lpad(9))"),
+  "Largest tool results:",
+  (.largest_tool_results[] | "  ~\(.approx_tokens | commas | lpad(9))  \(.tool | rpad(58)) \(.agent)")'
 
 # jq: prompt_kind, the same rule as the prompt hook's prompt_kind; null for the person's own words.
 JQ_PROMPT_KIND='

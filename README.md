@@ -24,7 +24,7 @@ Someone has prepared the run folder for you (see [docs/run-preparer.md](docs/run
 2. When Claude Code offers to install the plugins the folder's settings name, accept. If it does not offer, run these in a terminal in the run folder, then restart Claude Code there:
 
    ```bash
-   claude plugin marketplace add jaroslavsg/sf-adsd-plugin
+   claude plugin marketplace add ideaport-riga/ai-driven-sf-delivery
    claude plugin install sf-adsd@sf-adsd --scope project
    ```
 
@@ -33,7 +33,9 @@ Someone has prepared the run folder for you (see [docs/run-preparer.md](docs/run
 4. Make sure the Salesforce CLI is logged in to the run's org (`sf org list`); if not, `sf org login web --alias <alias>`.
 5. Type `/sf-adsd:deliver` followed by your business request.
 
-At each approval point Claude tells you what to check and gives you links. Reply **ok** to continue, or say what to change. If Claude asks a question, answer it in a line. Type `/sf-adsd:status` at any time to see where the run is and its numbers. If Claude Code restarts, type `/sf-adsd:deliver` to continue where the run stopped.
+At each approval point Claude tells you what to check and gives you links. Reply **ok** to continue, or say what to change. If Claude asks a question, answer it in a line. Type `/sf-adsd:status` at any time to see where the run is and its numbers.
+
+Start each run in a fresh Claude Code session: every step re-reads the conversation, so earlier work in the same session makes the whole run costlier. A run of ten or so stories uses most of a 5-hour usage window; if Claude stops on a usage limit, type `/sf-adsd:deliver` after the reset to continue. If Claude Code restarts, type `/sf-adsd:deliver` to continue where the run stopped.
 
 ## Commands
 
@@ -51,6 +53,10 @@ Claude Code 2.1.275 or later, the Salesforce CLI (`sf`), `git`, `jq`, `perl` and
 ## Diagrams
 
 Design diagrams are rendered to images by a Kroki service. The diagram source is sent to that service (`https://kroki.io` by default). For client work, self-host Kroki and set `diagrams.renderer` in `sf-adsd.json`. The source also stays in a collapsible section on the Confluence page.
+
+## Token use
+
+`sf-adsd tokens` (run in the run folder) shows Claude's token use for the run: totals per model, and weighted totals by stage, by agent, agent start-up and the largest tool results. The run ends with this report.
 
 ## Developing the plugin
 

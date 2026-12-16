@@ -14,7 +14,7 @@ G="$PLUGIN/skills/deliver/gate.md"
 for t in "of 5" "sf-adsd prs" "sf-adsd pr-edits" "story_dropped" "git pull --ff-only" 'purpose":"sync'; do
   check "the gate procedure contains: $t" 'grep -qF -- "$t" "$G"'
 done
-for t in "sf-adsd state confluence" "getConfluenceSpaces" "createConfluencePage"; do
+for t in "sf-adsd state confluence" "getConfluenceSpace" "createConfluenceContent"; do
   check "deliver contains: $t" 'grep -qF -- "$t" "$PLUGIN/skills/deliver/SKILL.md"'
 done
 check "deliver and the gate procedure name five gates, not three" '! grep -qiF -e "of 3" -e "three approval" "$PLUGIN/skills/deliver/SKILL.md" "$G"'
@@ -53,32 +53,32 @@ check "setup writes settings with the CLI, which merges rule lists" 'grep -q "sf
 check "the analyst reuses issues a stopped run already created" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-analyst.md"'
 check "QA reuses bugs a stopped run already filed" 'grep -q "labels = sf-adsd" "$PLUGIN/agents/sf-qa.md"'
 check "install steps use project scope" 'grep -q -- "--scope project" "$PLUGIN/README.md" && grep -q -- "--scope project" "$PLUGIN/docs/run-preparer.md" && ! grep -rq "/plugin install sf-adsd --marketplace" "$PLUGIN/README.md" "$PLUGIN/docs"'
-check "refine renames the run's parent page after the epic" 'grep -q "updateConfluencePage" "$PLUGIN/skills/refine/SKILL.md"'
+check "refine renames the run's parent page after the epic" 'grep -q "updateConfluenceContent" "$PLUGIN/skills/refine/SKILL.md"'
 check "refine passes the space and parent page id to the analyst" 'grep -q "confluence.space" "$PLUGIN/skills/refine/SKILL.md" && grep -q "confluence.parent_page_id" "$PLUGIN/skills/refine/SKILL.md"'
-check "refine reads the parent page before renaming and keeps its body" 'grep -q "getConfluencePage" "$PLUGIN/skills/refine/SKILL.md" && grep -q "same body as read" "$PLUGIN/skills/refine/SKILL.md" && grep -q "next version number" "$PLUGIN/skills/refine/SKILL.md"'
+check "refine reads the parent page before renaming and keeps its body" 'grep -q "getConfluenceContent" "$PLUGIN/skills/refine/SKILL.md" && grep -q "snapshotToken" "$PLUGIN/skills/refine/SKILL.md" && grep -q "send no body" "$PLUGIN/skills/refine/SKILL.md"'
 check "refine skips the rename when there is no parent page" 'grep -q "no parent page" "$PLUGIN/skills/refine/SKILL.md" && grep -q "skip the rename" "$PLUGIN/skills/refine/SKILL.md"'
 check "design writes a branch plan for gate 2" 'grep -q "branch plan" "$PLUGIN/skills/design/SKILL.md"'
 check "design passes the parent page id to the architect" 'grep -q "confluence.parent_page_id" "$PLUGIN/skills/design/SKILL.md"'
 check "design checks that independent stories do not share a component" 'grep -q "depends on" "$PLUGIN/skills/design/SKILL.md" && grep -q "components" "$PLUGIN/skills/design/SKILL.md"'
 # Build: each story on its own branch from the integration branch (or stacked on its dependency), with a PR into it.
 B="$PLUGIN/skills/build/SKILL.md"
-for t in "feature/<KEY>" "git switch -c feature/<KEY>" "git merge --no-edit" "git push -u origin feature/<KEY>" "gh pr create --base" "gh pr list --head" "state event pr" "git push origin feature/<KEY>" "fix/<key>" "gate3"; do
+for t in "feature/<KEY>" "git switch -c feature/<KEY>" "git merge --no-edit" "sf-adsd story-done" "gh pr list --head" "state event pr" "fix/<key>" "gate3"; do
   check "the build skill contains: $t" 'grep -qF -- "$t" "$B"'
 done
 check "no build file opens a PR into main" '! grep -qF -- "--base main" "$B" "$PLUGIN/agents/sf-config-dev.md" "$PLUGIN/agents/sf-apex-dev.md" "$PLUGIN/agents/sf-lwc-dev.md"'
 check "the build skill reads the branch plan from the design" 'grep -qF "## Branch plan" "$B"'
 check "the build skill no longer puts access first or names a run/ branch" '! grep -qiF -e "access first" -e "run/" "$B"'
-check "the build skill gets the pushed commit with an allowed command" 'grep -qF "git log -1 --format=%H" "$B" && ! grep -qF "git rev-parse" "$B"'
+check "the build skill pushes, opens and logs each story PR with story-done" 'grep -qF "sf-adsd story-done <KEY> feature/<KEY> <base branch>" "$B"'
 check "fix branches called from qa or a gate return to the caller without ending the build stage" 'grep -qF "return to the caller" "$B" && grep -qF "Only in the build stage" "$B"'
 # Review & QA: fixes on fix/ branches and the notes on a docs/ branch, each with a PR into the integration branch; gate 4 follows.
 Q="$PLUGIN/skills/qa/SKILL.md"
-for t in "fix/" "docs/" "story_dropped" "gate4" "Fix branches" "git switch -c docs/<EPIC>" "git push -u origin docs/<EPIC>" "gh pr create --base" "state event pr" "technical_stories" "stage-end qa done"; do
+for t in "fix/" "docs/" "story_dropped" "gate4" "Fix branches" "git switch -c docs/<EPIC>" "sf-adsd story-done <EPIC> docs/<EPIC>" "state event pr" "technical_stories" "stage-end qa done"; do
   check "the qa skill contains: $t" 'grep -qF -- "$t" "$Q"'
 done
 check "no qa file opens a PR into main or names a run/ branch" '! grep -qF -e "--base main" -e "run/" "$Q" "$PLUGIN/agents/sf-reviewer.md" "$PLUGIN/agents/sf-qa.md" "$PLUGIN/agents/sf-tech-writer.md"'
 check "qa opens gate 4, not gate 3" 'grep -qF "Open gate 4" "$Q" && ! grep -qF "Open gate 3" "$Q"'
 # Ruling P: an OPEN fix PR is updated in place; qa passes the open fix PRs on, so their findings are not fixed twice.
-check "fix branches update an open fix PR in place" 'grep -qF "git push origin fix/<key>" "$B" && grep -qF "only after MERGED or CLOSED" "$B"'
+check "fix branches update an open fix PR in place" 'grep -qF "sf-adsd story-done <key> <its branch>" "$B" && grep -qF "only after MERGED or CLOSED" "$B"'
 check "qa passes the open fix PRs to the reviewer and QA" 'grep -qF "open fix PRs" "$Q" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-reviewer.md" && grep -qF "open fix PRs" "$PLUGIN/agents/sf-qa.md"'
 # Ruling Q: a bug fix stacks on its story's open fix branch.
 check "a bug fix stacks on its story's open fix branch" 'grep -qF "git switch -c <fix branch> <open fix branch>" "$B" && grep -qF "Merge after #<n>" "$B"'
@@ -111,5 +111,14 @@ check "a bug fix finds the story's other bugs in the run log's defect events, no
 check "a rebuild after a dropped dependency reads the -2 branch wherever Each story says feature/<KEY>" 'grep -F "**Depends on a dropped story**" "$B" | grep -qF "wherever"'
 # Fix branches push, open the PR and log the event on the actual branch (fix/<key>-2 when that is the branch).
 FB="$(sed -n "/^## Fix branches/,/^## End/p" "$B")"
-check "fix branches push, open the PR and log on the actual branch" 'grep -qF "git push -u origin <fix branch>" <<<"$FB" && grep -qF -- "--head <fix branch>" <<<"$FB" && grep -qF "\"branch\":\"<fix branch>\"" <<<"$FB" && ! grep -qF -e "git push -u origin fix/<key>" -e "\"branch\":\"fix/<key>\"" -e "--head fix/<key>" <<<"$FB"'
+check "fix branches push, open the PR and log on the actual branch" 'grep -qF "sf-adsd story-done <key> <fix branch>" <<<"$FB" && ! grep -qF "story-done <key> fix/<key>" <<<"$FB"'
 check "gate.md has no chained git commands" '! grep -qF "&&" "$G"'
+# 0.4.0: one command per finished story, Apex chains, warm resumes, build notes, design sections.
+B="$PLUGIN/skills/build/SKILL.md"
+for t in "sf-adsd story-done" "Apex chains" "Resume a warm agent" ".sf-adsd/build-notes.md" "design sections"; do
+  check "build contains: $t" 'grep -qF -- "$t" "$B"'
+done
+check "build no longer pushes or opens PRs by hand" '! grep -qE "git push|gh pr create" "$B"'
+check "qa opens the docs PR with story-done" 'grep -qF "sf-adsd story-done <EPIC>" "$PLUGIN/skills/qa/SKILL.md"'
+check "design checks the design sections exist" 'grep -qF "sf-adsd design-section" "$PLUGIN/skills/design/SKILL.md"'
+check "deliver suggests a fresh session for a new run" 'grep -qF "fresh session" "$PLUGIN/skills/deliver/SKILL.md"'

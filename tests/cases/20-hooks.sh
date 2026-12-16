@@ -61,3 +61,18 @@ ENVF="$TMP/claude env"; : > "$ENVF"
 for i in 1 2; do jq -nc --arg cwd "$RUN" '{session_id: "s2", source: "startup", cwd: $cwd}' | CLAUDE_ENV_FILE="$ENVF" "$CLI" hook session-start >/dev/null; done
 check "session start adds the CLI folder to PATH once" '[[ "$(grep -c "export PATH=" "$ENVF")" == 1 ]]'
 check "the PATH line works in a shell" '( source "$ENVF"; [[ "$(command -v sf-adsd)" == "$PLUGIN/scripts/sf-adsd" ]] )'
+
+# An older installed sf-adsd's PATH line is replaced, so this version is first on PATH.
+OLD1="$TMP/plugins/cache/sf-adsd/sf-adsd/0.2.0/scripts" OLD2="$TMP/plugins/cache/my market/sf-adsd/0.3.0/scripts"
+for d in "$OLD1" "$OLD2"; do mkdir -p "$d"; printf '#!/bin/sh\necho old\n' > "$d/sf-adsd"; chmod +x "$d/sf-adsd"; done
+MINE="$(printf 'export PATH=%q:"$PATH"' "$PLUGIN/scripts")"
+{ echo 'export FOO=1'
+  printf 'export PATH=%q:"$PATH"\n' "$OLD1"
+  echo "$MINE"
+  printf 'export PATH=%q:"$PATH"\n' "$OLD2"
+  echo 'export PATH=/opt/other/scripts:"$PATH"'; } > "$ENVF"
+jq -nc --arg cwd "$RUN" '{session_id: "s2", source: "startup", cwd: $cwd}' | CLAUDE_ENV_FILE="$ENVF" "$CLI" hook session-start >/dev/null
+check "session start removes other sf-adsd versions from PATH" '! grep -q "/0\.[23]\.0/scripts" "$ENVF"'
+check "session start keeps the other lines" 'grep -qx "export FOO=1" "$ENVF" && grep -qxF "export PATH=/opt/other/scripts:\"\$PATH\"" "$ENVF"'
+check "this version's PATH line is last and once" '[[ "$(tail -1 "$ENVF")" == "$MINE" && "$(grep -cxF -- "$MINE" "$ENVF")" == 1 ]]'
+check "plain sf-adsd is this version after the env file" '( export PATH="$OLD1:$PATH"; source "$ENVF"; [[ "$(command -v sf-adsd)" == "$PLUGIN/scripts/sf-adsd" ]] )'
