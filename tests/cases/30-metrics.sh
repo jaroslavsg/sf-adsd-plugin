@@ -29,6 +29,8 @@ T="$FIXTURES/transcripts/s1.jsonl"
 jq -nc --arg cwd "$RUN" --arg t "$T" '{session_id: "s1", transcript_path: $t, cwd: $cwd, prompt: "go"}' | "$CLI" hook prompt
 jq -nc --arg cwd "$RUN" --arg t "$T" '{session_id: "s1", transcript_path: $t, cwd: $cwd, prompt: "again"}' | "$CLI" hook prompt
 jq -nc --arg cwd "$RUN" '{session_id: "s9", transcript_path: "/nowhere/s9.jsonl", cwd: $cwd, prompt: "x"}' | "$CLI" hook prompt
+# The fixture's messages are from 2026-01-10; tokens counts only messages from the run start on.
+jq '.started_at = "2026-01-10T10:00:00Z"' "$RUN/.sf-adsd/state.json" > "$TMP/st.json" && mv "$TMP/st.json" "$RUN/.sf-adsd/state.json"
 run /dev/null bash -c 'cd "$1" && "$2" tokens' _ "$RUN" "$CLI"
 expect "tokens reports a missing transcript without failing" 0 "missing: /nowhere/s9.jsonl"
 TOK="$RUN/.sf-adsd/log/tokens.json"

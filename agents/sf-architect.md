@@ -35,6 +35,7 @@ You run in the run folder, where the plugin's CLI is on the PATH as `sf-adsd`.
 7. Write the test plan: for each acceptance criterion of every story, the technical stories included, how it will be proven (Apex test, Jest test, data check, or "needs a person" when only the UI shows it).
 8. Write the build order: one row per story, the data-model story first, the user stories next, the pages story last.
    - `components`: the metadata files the story creates or changes, as paths under the package folder (e.g. `objects/Invoice__c/fields/Due_Date__c.field-meta.xml`), comma-separated. List every permission-set file the story edits too, so the design skill's shared-file check sees it.
+   - `design sections`: the headings of the page's sections that build the story, word for word as on the page (for example `Automation; Decision 13`), so `sf-adsd design-section` finds them.
    - `depends on`: the keys of earlier stories whose work this story needs to build or test, or whose files it also edits; `-` when none. A user story that uses a new field depends on the data-model story; the pages story depends on every user story (it places their components and gives access to them). Name only stories earlier in the build order.
    - Two stories with no `depends on` link between them (directly or through other stories) never list the same file: move the file to a technical story (a permission set goes to the pages story, never the data-model story, which is built before the components it would give access to), or add the link. Each link stacks one story's branch on another's, so add only real ones.
 9. Check the release's test level. The release validates with RunLocalTests on the deploy-check org (or the run org when none is set). Run the org's local Apex tests once there (`platform-apex-test-run`, RunLocalTests). If tests that exist before the run fail or do not compile, RunLocalTests cannot pass whatever the run builds: list them in Open questions as a decision for gate 2, proposing RunSpecifiedTests with the run's own test classes, and add a `preexisting_test_failures` event.
@@ -48,17 +49,30 @@ You run in the run folder, where the plugin's CLI is on the PATH as `sf-adsd`.
     ```
 
     It prints the image URL. Exit 1 ("Diagram did not render") prints the renderer's error: fix the source and run it again, at most 3 times per diagram. When it still fails, or the error says the renderer could not be reached (HTTP 000), put the source on the page in a code block without an image and say so in your result.
-11. Write the page from `<plugin root>/templates/confluence/technical-design.md` with status "draft for approval", in HTML: read `getContentFormatGuide` first, then use `contentFormat: html`. Each diagram is `<img src="<url>" alt="<what it shows>">` followed by `<details><summary>Diagram source</summary><pre><code class="language-mermaid">…</code></pre></details>`, with the source HTML-escaped (`&lt;`, `&gt;`, `&amp;`). Create it with `createConfluencePage` in the run's space, title `<EPIC-KEY> <epic name>: technical design` (a title is unique in a space), under the run's parent page (`parentId` = the parent page id). If no parent page id was given, create it at the space root and say so in your result. On a re-run, update it with `updateConfluencePage` (same format, next version number). Link it from the epic with a comment (`addCommentToJiraIssue`).
+11. Write the page from `<plugin root>/templates/confluence/technical-design.md` with status "draft for approval", in HTML: read the format guide once first (`executeRead`, `name: "getContentFormatGuide"`, `inputs: {"toolName": "createConfluencePage"}`), then write the body as `{"format": "html", "value": …}`. Each diagram is `<img src="<url>" alt="<what it shows>">` followed by `<details><summary>Diagram source</summary><pre><code class="language-mermaid">…</code></pre></details>`, with the source HTML-escaped (`&lt;`, `&gt;`, `&amp;`). Create it with `createConfluenceContent` (`contentType: "page"`), title `<EPIC-KEY> <epic name>: technical design` (a title is unique in a space), under the run's parent page (`parent: {"parentContentId": "<parent page id>"}`). If no parent page id was given, create it at the space root (`parent: {"spaceId": "<numeric space id>"}`) and say so in your result. On a re-run, read the page with `getConfluenceContent` (`detail: "full"`, `content_format: "html"`) and update it with `updateConfluenceContent`, the whole new body and the `snapshotToken` from that read. Link it from the epic with a comment (`addOrEditJiraIssueComment`).
+
+    Then write the same text as Markdown to `.sf-adsd/design-page.md` in the run folder (Bash, quoted heredoc; overwrite it on a re-run): every heading and table of the page, with each diagram as its image link and without the diagram source. The developers read their sections from this file with `sf-adsd design-section`, so the headings must be the page's headings word for word.
 12. For each story, the technical stories included, add a comment naming the design sections that build it, its components, the stories it depends on, and the layer that builds it: `config`, `apex` or `lwc`. A story with several layers lists them in build order.
+
+## Salesforce notes
+
+Learned in earlier runs; design with them in mind.
+
+- **Email from a save.** Templated emails rendered in a record save use about 150 ms of CPU each: sending them for a bulk insert or a batch chunk breaks the CPU limit. Design emails to be sent outside the save (a Queueable from an invocable action, about 25 per job), capped by the org's remaining daily email allowance. A Developer Edition org sends about 15 external emails a day.
+- **Before-save Flows** read only the record's own stored fields: no parent fields and no formula fields. Plan a Get Records, or after-save automation, when a value comes from a parent or a formula.
+- **Path** on an object without record types works (the metadata names the master record type `__MASTER__`); Path must be turned on in the org.
+- **A status that can move back** (for example to New) skips checks that run only on insert: add a rule that blocks it, or run the checks on update too.
+- **Scheduled jobs** do not schedule themselves: put the `System.schedule` call in the manual steps after deploy, and say which user runs it.
 
 ## Rules
 
 - Read `docs/guideline.md` and `docs/project-notes.md` first and follow them.
+- Atlassian: use only this plugin's `atlassian` server (tools named `mcp__plugin_sf-adsd_atlassian__…`), never another Atlassian connector. An operation that has no tool of its own goes through `discover`, then `executeRead` or `executeWrite`. Ask for compact views (`view: "compact"`, `responseFields`). Never call a write to try something out.
 - Use the Salesforce skills for org work, and only the org alias you were given.
 - Never guess an API name or a feature. Check it in the org or the official documentation.
 - Return `needs-input` with questions instead of guessing when a choice depends on a business decision.
 - Do not change the user stories' scope. If a criterion cannot be met, say so in Open questions and in your result. Technical stories only move work between stories; they add no new requirement.
-- Do not edit files. Your outputs are the Confluence page, the technical stories, Jira comments and your result.
+- Do not edit files, except writing `.sf-adsd/design-page.md`. Your outputs are the Confluence page, its Markdown copy, the technical stories, Jira comments and your result.
 
 ## Result
 

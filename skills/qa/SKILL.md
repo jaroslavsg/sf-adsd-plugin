@@ -35,18 +35,16 @@ What the agents need:
    Dispatch `sf-tech-writer` with the epic, user story and technical story keys, the dropped stories, the design page URL, the config, the run's Confluence space and parent page id (`sf-adsd state get .confluence.space`, `sf-adsd state get .confluence.parent_page_id`; if the id is empty, tell the writer there is no parent page), the docs branch (checked out: it commits `docs/project-notes.md` there), the build's start commit, the plugin root, the QA results and any change request for the pages or notes. Record its events. Then, when `git log --oneline <git.branch>..<docs branch>` shows its commit:
 
    ```bash
-   git push -u origin docs/<EPIC>
-   git log -1 --format=%H docs/<EPIC>
-   gh pr create --base <git.branch> --head docs/<EPIC> --title '<EPIC>: update project notes' --body-file - <<'EOF'
+   sf-adsd story-done <EPIC> docs/<EPIC> <git.branch> '<EPIC>: update project notes' <<'EOF'
    Jira: https://<jira.site>/browse/<EPIC>
 
    What changed: <the notes' sections updated, in a few lines>
    Pages: <how-it-works page URL>, <design page URL>
    EOF
-   sf-adsd state event pr '{"story":"<EPIC>","url":"<url>","branch":"docs/<EPIC>","base":"<git.branch>","head_sha":"<sha>"}'
    ```
 
-   Read the branch the docs went on wherever this says `docs/<EPIC>`. For an OPEN PR, push with `git push origin <its branch>` and log a new `pr` event with the same URL and the new `head_sha`, without `gh pr create`. With no commit (nothing in the notes changed), open no PR and say so at the gate. Then `git switch <git.branch>`.
+   Run it outside the sandbox (it pushes). It pushes the branch, opens the PR into the integration branch (or reuses the open one) and logs the `pr` event; its exits are as in the build skill's "Each story" step 5.
+   Read the branch the docs went on wherever this says `docs/<EPIC>`. For an OPEN PR the same command pushes and logs the new head without a new PR. With no commit (nothing in the notes changed), open no PR and say so at the gate. Then `git switch <git.branch>`.
 7. **Count from the events.** Run `sf-adsd ac`: it counts the recorded `ac_result` events, the latest result per criterion, and shows dropped stories apart. Use its numbers in `.sf-adsd/qa.md` and at gate 4, never the counts in an agent's text. If the agent's text says otherwise, say in one line that its summary was off and the events were used. If a criterion of a story that is not dropped has no `ac_result` event, ask `sf-qa` for it before the gate.
 8. Save the findings, the AC results (with the counts from step 7), the `needs_person` list, the open bugs, the dropped stories and the fix and docs PRs (`sf-adsd prs qa`) to `.sf-adsd/qa.md`.
 9. `sf-adsd state stage-end qa done`.

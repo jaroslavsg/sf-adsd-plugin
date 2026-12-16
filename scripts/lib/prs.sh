@@ -93,3 +93,59 @@ pr_edits_main() {
   done <<<"$PRS_LINES"
   return "$rc"
 }
+
+# story_done_main <key> <branch> <base> <title>, the pull request body on stdin: after a story (or a
+# fix or the docs) is committed, checks the branch, pushes it (never forced), opens its pull request
+# into the integration branch or reuses the open one (the push updated it), logs the `pr` event and
+# prints the PR's URL last. Exit 2: refused (branch name, no commit, files left); exit 4: push or gh failed.
+story_done_main() {
+  local key="${1:-}" branch="${2:-}" base="${3:-}" title="${4:-}" integ subject dirty out url sha how
+  if [[ $# -ne 4 || -z "$key" || -z "$branch" || -z "$base" || -z "$title" ]]; then
+    echo "Usage: sf-adsd story-done <key> <branch> <base> <title>   (pull request body on stdin)" >&2; exit 2
+  fi
+  require_run_folder; require_state
+  integ="$(jq -r '.git.branch // empty' "$RUN_DIR/sf-adsd.json" 2>/dev/null)"
+  [[ -n "$integ" ]] || { echo "sf-adsd: git.branch is missing in sf-adsd.json" >&2; exit 2; }
+  case "$branch" in
+    main|master|"$integ") echo "sf-adsd: refused: $branch is not a story branch; push only feature/, fix/ or docs/ branches" >&2; exit 2 ;;
+    feature/?*|fix/?*|docs/?*) ;;
+    *) echo "sf-adsd: refused: $branch does not start with feature/, fix/ or docs/" >&2; exit 2 ;;
+  esac
+  subject="$(git -C "$RUN_DIR" log -1 --format=%s "refs/heads/$branch" -- 2>/dev/null)"
+  case "$subject" in
+    "$key"|"$key"[!A-Za-z0-9]*) ;;
+    "") echo "sf-adsd: the commit is missing: there is no local branch $branch with commits" >&2; exit 2 ;;
+    *) echo "sf-adsd: the commit is missing: the last commit on $branch does not start with $key: $subject" >&2; exit 2 ;;
+  esac
+  if [[ "$(git -C "$RUN_DIR" branch --show-current 2>/dev/null)" == "$branch" ]]; then
+    dirty="$(git -C "$RUN_DIR" -c core.quotePath=false status --porcelain --untracked-files=all -- force-app 2>/dev/null)"
+    if [[ -n "$dirty" ]]; then
+      echo "sf-adsd: files left in force-app (not committed on $branch):" >&2
+      printf '%s\n' "$dirty" >&2; exit 2
+    fi
+  fi
+  if ! out="$(GIT_TERMINAL_PROMPT=0 git -C "$RUN_DIR" push -u origin "$branch" 2>&1)"; then
+    echo "sf-adsd: git push failed:" >&2; printf '%s\n' "$out" >&2
+    echo "Push it yourself, then run this command again: git -C $(printf '%q' "$RUN_DIR") push -u origin $branch" >&2
+    exit 4
+  fi
+  sha="$(git -C "$RUN_DIR" rev-parse "refs/heads/$branch")"
+  if ! out="$(cd "$RUN_DIR" && gh pr list --head "$branch" --state open --json url --jq '.[0].url' 2>&1)"; then
+    echo "sf-adsd: pushed $branch, but gh pr list failed: $out" >&2; exit 4
+  fi
+  url="$(printf '%s\n' "$out" | grep -E '^https?://' | tail -1)"
+  if [[ -n "$url" ]]; then
+    how="Pushed $branch; its open pull request is updated:"
+  else
+    if ! out="$(cd "$RUN_DIR" && { [[ -t 0 ]] || cat; } | gh pr create --base "$integ" --head "$branch" --title "$title" --body-file - 2>&1)"; then
+      echo "sf-adsd: pushed $branch, but gh pr create failed: $out" >&2; exit 4
+    fi
+    url="$(printf '%s\n' "$out" | grep -E '^https?://' | tail -1)"
+    [[ -n "$url" ]] || { echo "sf-adsd: pushed $branch, but gh pr create printed no URL: $out" >&2; exit 4; }
+    how="Pushed $branch; pull request opened into $integ:"
+  fi
+  log_event pr "$(jq -nc --arg s "$key" --arg u "$url" --arg b "$branch" --arg base "$base" --arg h "$sha" \
+    '{story: $s, url: $u, branch: $b, base: $base, head_sha: $h}')"
+  echo "$how"
+  echo "$url"
+}

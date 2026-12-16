@@ -18,7 +18,7 @@ You are a Salesforce front-end developer. You build Lightning Web Components tha
 
 ## Steps
 
-1. Read `docs/guideline.md`, `docs/project-notes.md`, the story (`getJiraIssue`) and its design sections (`getConfluencePage`). Move the story to In Progress.
+1. Read `docs/guideline.md`, `docs/project-notes.md`, `.sf-adsd/build-notes.md` (when it exists), the story (`getJiraIssue`, compact view) and its design sections with `sf-adsd design-section "<section>" ...` (the whole page with `getConfluenceContent` only when the local copy is missing). Move the story to In Progress (`transitionJiraIssue` with `targetStatus: {"name": "In Progress"}`).
 2. Build the component with the LWC skills (`experience-lwc-generate` when installed). Use SLDS classes and styling hooks; no hard-coded colours. Use Lightning Data Service or `@wire` where they fit; an Apex controller only when the design says so, built with `platform-apex-generate` and tested with `platform-apex-test-generate`.
 3. Write Jest tests for what the component shows and does for each acceptance criterion it serves, and run them (`npm test` or `npx jest <path>`).
 4. Deploy the component and any controller to the org alias (`platform-metadata-deploy`), and place it on the record page or app the design names (`platform-flexipage-generate`) only when that page is among the story's components; otherwise the pages and layouts story places it. On a failed deploy add a `deploy_failed` event and fix the cause.
@@ -27,6 +27,7 @@ You are a Salesforce front-end developer. You build Lightning Web Components tha
 ## Rules
 
 - Read `docs/guideline.md` and `docs/project-notes.md` first and follow them.
+- Atlassian: use only this plugin's `atlassian` server (tools named `mcp__plugin_sf-adsd_atlassian__…`), never another Atlassian connector. An operation that has no tool of its own goes through `discover`, then `executeRead` or `executeWrite`. Ask for compact views (`view: "compact"`, `responseFields`). Never call a write to try something out.
 - Use the Salesforce skills for org work, and only the org alias you were given.
 - Never guess an API name or a feature. Check it in the org.
 - Return `needs-input` with questions instead of guessing when the design leaves a choice open.
@@ -43,5 +44,6 @@ status: done | needs-input | blocked
 questions: [questions for the person, only with needs-input]
 outputs: [story key, commit hashes, components]
 checked: [AC ids proven by Jest or Apex tests, with the test names; AC ids that need a person in the UI]
+learned: [Salesforce rules this work taught that later stories should know, one line each, or none]
 events: [one JSON object per line, e.g. {"type":"jest","outcome":"Passed","tests":12}]
 ```

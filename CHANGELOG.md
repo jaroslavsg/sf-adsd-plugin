@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 (2026-12-16)
+
+Lessons from the booking-upgrade delivery run on 0.3.0 (twelve stories, about 17.7M weighted tokens): fewer agent starts, fewer failed deploys, token metrics in the CLI, and Atlassian tools that match the plugin's own server.
+
+- Fewer agent starts. Build sends a chain of stacked Apex stories to one `sf-apex-dev` start with a branch plan, as it already did for config-only stories, and resumes an agent that returned less than 4 minutes ago instead of starting a new one (a new start costs 60k tokens or more; after about 5 minutes the prompt cache has expired and a resume costs as much).
+- Design sections instead of the whole page. The architect also writes the design as Markdown to `.sf-adsd/design-page.md`, with the build order's `design sections` naming its headings word for word; the developers read only their sections with the new `sf-adsd design-section`. The design skill checks the sections exist before gate 2.
+- Build notes. The developer agents return a `learned` list (a failed deploy's cause and its fix); build appends it to `.sf-adsd/build-notes.md`, which every later agent reads first.
+- Salesforce notes from the run's ten failed deploys: Flow XML (`triggerOrder`, `dynamicChoiceSets`, custom error messages), before-save Flows (no parent or formula fields), Path on an object without record types (`__MASTER__`), custom object files, FlexiPage details, long text fields in SOQL, user-mode test DML, exception class names, permission set licences. The architect designs emails outside the record save (a Queueable capped by the daily email allowance), plans the scheduling of scheduled jobs as a manual step, and blocks statuses that move back past insert-only checks.
+- One command per finished story: `sf-adsd story-done <key> <branch> <base> <title>` (body on stdin) checks the commit and leftover files, pushes, opens or reuses the pull request and logs the `pr` event. Build, fix branches and the docs PR use it; it refuses `main`, `master`, the integration branch and branches outside `feature/`, `fix/` and `docs/`, and never force-pushes.
+- Token metrics: `sf-adsd tokens` adds weighted totals (approximate, for ranking) by stage and by agent, agent start-up cost and the largest tool results, also in `tokens.json`; the run's last step shows them. Deliver suggests starting a run in a fresh session, since every step re-reads the conversation.
+- Atlassian: agents and skills now name the tools of the plugin's own `atlassian` server (`getConfluenceContent`, `createConfluenceContent`, `updateConfluenceContent` with a snapshot token, `searchConfluence`, `addOrEditJiraIssueComment`, `transitionJiraIssue` with a target status), with `discover` and `executeRead`/`executeWrite` for the rest. They no longer reach for another, deprecated Atlassian connector. The tech writer updates a page only from a fresh read with its snapshot token (a trial write once replaced a design page's body); the run's parent page is renamed with a title-only update.
+- Honest test results: a failure in the run's own test classes, or one caused by the run's automation, is a finding on the story that causes it, never a pre-existing failure.
+- The session-start hook removes another installed sf-adsd version from PATH so plain `sf-adsd` runs this version, and preflight warns when another `sf-adsd` comes first on PATH.
+
 ## 0.3.0 (2026-12-11)
 
 A delivery with story branches and pull requests, five approval gates and rendered diagrams. There is no switch back to the 0.2.0 process.
