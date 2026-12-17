@@ -118,3 +118,53 @@ expect "the warning says to use the full path or remove the old plugin" 0 "full 
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && PATH="$3:$PATH" "$2" preflight' _ "$RUN" "$CLI" "$PLUGIN/scripts"
 expect "this CLI first on PATH passes" 0 "PASS  sf-adsd on PATH: this CLI" "WARN  sf-adsd on PATH"
 export FAKE_GH_SCENARIO=/dev/null
+
+# 0.5.0: checks that work in a locked-down sandbox.
+export FAKE_GH_SCENARIO="$TMP/gh-ok.sh"
+# sf can exit non-zero (it cannot write its own logs) and still print a good answer: the JSON decides.
+cat > "$TMP/sf-json.sh" <<'SH'
+respond() {
+  case "$*" in
+    "org display --target-org practice-org --json")
+      echo '{"status":0,"result":{"id":"fake-org-id","connectedStatus":"Connected"},"warnings":["cannot write log"]}'; return 1 ;;
+    "org display --target-org practice-check --json")
+      echo '{"status":0,"result":{"id":"fake-org-id","connectedStatus":"RefreshTokenAuthError"}}' ;;
+    *) return 1 ;;
+  esac
+}
+SH
+pf_folder
+run "$TMP/sf-json.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "org check reads connectedStatus from JSON even when sf exits 1" 1 "PASS  org login practice-org: connected"
+expect "org check names a status other than Connected" 1 "FAIL  org login practice-check: RefreshTokenAuthError"
+cat > "$TMP/sf-scratch.sh" <<'SH'
+respond() { echo '{"status":0,"result":{"id":"fake-org-id","username":"u@example.com"}}'; }
+SH
+pf_folder
+run "$TMP/sf-scratch.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "an org answer with an id and no connectedStatus passes" 0 "PASS  org login practice-org: connected" "FAIL"
+
+pf_folder
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "a writable .git passes" 0 "PASS  git writable:"
+chmod a-w "$RUN/.git"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "a read-only .git fails" 1 "FAIL  git writable:"
+expect "a read-only .git names the clone steps" 1 "git clone"
+chmod u+w "$RUN/.git"; grep -vxF ".sf-adsd/" "$RUN/.git/info/exclude" > "$TMP/ex"; cp "$TMP/ex" "$RUN/.git/info/exclude"; chmod a-w "$RUN/.git" "$RUN/.git/info" "$RUN/.git/info/exclude"
+run /dev/null bash -c 'cd "$1" && "$2" state init --model m' _ "$RUN" "$CLI"
+expect "a read-only .git does not make the CLI print errors" 0 "Run initialised" "ermission denied"
+chmod u+w "$RUN/.git" "$RUN/.git/info" "$RUN/.git/info/exclude"
+
+pf_folder
+mkdir -p "$RUN/.sf-adsd" && echo '{}' > "$RUN/.sf-adsd/state.json"
+git -C "$RUN" add -f .sf-adsd/state.json && git -C "$RUN" commit -qm "oops"
+git -C "$RUN" update-ref refs/remotes/origin/run/test HEAD
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "a tracked .sf-adsd fails" 1 "FAIL  run files: .sf-adsd/ is committed"
+
+pf_folder
+grep -vxF '.sf-adsd/' "$RUN/.git/info/exclude" > "$TMP/ex" && cp "$TMP/ex" "$RUN/.git/info/exclude"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect ".sf-adsd not ignored warns" 0 "WARN  run files: .sf-adsd/ is not ignored"
+export FAKE_GH_SCENARIO=/dev/null

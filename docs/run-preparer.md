@@ -6,6 +6,8 @@ For the person who sets up a delivery run before someone else runs it.
 
 The machine needs `jq`, `git`, `sf`, `gh`, `perl` and `curl` (macOS has `perl` and `curl`). Preflight does not check `perl` and `curl`: a missing one shows up when the run renders a diagram.
 
+Running Claude Code in a Docker sandbox (a read-only `.git`, no GitHub login, blocked settings file)? Read [sandbox.md](sandbox.md) first: the run folder must be a clone on the sandbox's own disk.
+
 The plugin creates none of these; each run has its own.
 
 | Item | Notes |
@@ -26,10 +28,10 @@ The plugin creates none of these; each run has its own.
    claude plugin marketplace add ideaport-riga/ai-driven-sf-delivery
    claude plugin install sf-adsd@sf-adsd --scope project
    ```
-3. Type `/sf-adsd:setup`. Claude asks for the org aliases, the Jira site and project key and the integration branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), keeps the run files out of git (`.git/info/exclude`) and runs the readiness check. Nothing is committed. The Confluence space is not asked here: the run asks for it at its start. `sf-adsd.json` also holds `diagrams.renderer` (default `https://kroki.io`; point it at a self-hosted Kroki for client work).
+3. Type `/sf-adsd:setup`. Each command it gives you to run yourself says where to run it (Claude Code, Git Bash, Terminal or a sandbox shell). Claude asks for the org aliases, the Jira site and project key and the integration branch, writes `sf-adsd.json` and `.claude/settings.json` (Salesforce CLI commands run without asking only on the run's two org aliases), keeps the run files out of git (`.git/info/exclude`) and runs the readiness check. Nothing is committed. The Confluence space is not asked here: the run asks for it at its start. `sf-adsd.json` also holds `diagrams.renderer` (default `https://kroki.io`; point it at a self-hosted Kroki for client work).
 4. Restart Claude Code in the folder, type `/mcp`, choose `atlassian` and sign in as the run's Atlassian user.
 
-Hand the folder over. `sf-adsd.json`, `.mcp.json` and an untracked `.claude/settings.json` are excluded from git, not committed. The person running the delivery starts with `/sf-adsd:deliver <business request>`.
+Hand the folder over. `sf-adsd.json`, `.mcp.json`, `.sf-adsd/` (the run's local state) and an untracked `.claude/settings.json` are excluded from git, never committed. The person running the delivery starts with `/sf-adsd:deliver <business request>`.
 
 ## Folders prepared with 0.2.0
 

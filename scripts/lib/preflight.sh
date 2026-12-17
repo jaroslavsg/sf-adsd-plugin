@@ -28,14 +28,14 @@ preflight_main() {
   if [[ "$branch" == main || "$branch" == master ]]; then pf FAIL "git branch" "on $branch; runs never work on $branch"
   elif [[ -n "$val" && "$branch" != "$val" ]]; then pf FAIL "git branch" "on $branch, config says $val"
   else pf PASS "git branch" "$branch"; fi
+  preflight_git_writable
   for key in orgAlias deployCheckOrgAlias; do
     alias="$(jq -r ".$key // empty" "$cfg")"
     if [[ -z "$alias" ]]; then
       [[ "$key" == deployCheckOrgAlias ]] && pf WARN "deploy-check org" "none set; the deploy check will use the run org and is not a clean-org check"
       continue
     fi
-    if out="$(sf org display --target-org "$alias" --json 2>/dev/null)"; then pf PASS "org login $alias" "connected"
-    else pf FAIL "org login $alias" "$(jq -r '.message // "no answer from sf"' <<<"$out" 2>/dev/null) Log in: sf org login web --alias $alias"; fi
+    preflight_org "$alias"
   done
   local gh_ok=false
   if gh auth status >/dev/null 2>&1; then pf PASS "gh login" "logged in"; gh_ok=true; else pf FAIL "gh login" "not logged in; run: gh auth login"; fi
@@ -59,6 +59,36 @@ preflight_cli_on_path() {
   else
     pf WARN "sf-adsd on PATH" "plain sf-adsd runs $found, not this CLI ($cli). Call this CLI by its full path (.sf-adsd/cli-path), or remove the old plugin"
   fi
+}
+
+# preflight_org <alias>: the org answers. The JSON decides, not the exit code: sf can exit non-zero
+# when it cannot write its own logs (a sandbox that hides ~/.sf) and still print a good answer.
+preflight_org() {
+  local alias="$1" out status
+  out="$(sf org display --target-org "$alias" --json 2>/dev/null | sed -n '/^[[:space:]]*{/,$p')"
+  status="$(jq -r 'if (.result | type) == "object"
+      then (.result.connectedStatus // (if .result.id then "Connected" else "" end)) else "" end' <<<"$out" 2>/dev/null)"
+  if [[ "$status" == Connected ]]; then
+    pf PASS "org login $alias" "connected"
+  elif [[ -n "$status" ]]; then
+    pf FAIL "org login $alias" "$status; log in again: sf org login web --alias $alias"
+  else
+    pf FAIL "org login $alias" "$(jq -r '.message // "no answer from sf"' <<<"$out" 2>/dev/null || echo "no answer from sf") Log in: sf org login web --alias $alias"
+  fi
+}
+
+# preflight_git_writable: the run creates story branches and commits, so the repo's git folder must be
+# writable. Some sandboxes mount a shared folder's .git read-only: git then prints success and changes nothing.
+preflight_git_writable() {
+  local gd url
+  if ! gd="$(git -C "$RUN_DIR" rev-parse --absolute-git-dir 2>/dev/null)" || [[ -z "$gd" ]]; then
+    pf FAIL "git writable" "this folder is not a git repository"; return 0
+  fi
+  if [[ -w "$gd" && -w "$gd/objects" && -w "$gd/refs/heads" ]]; then
+    pf PASS "git writable" "$gd"; return 0
+  fi
+  url="$(git -C "$RUN_DIR" remote get-url origin 2>/dev/null)"
+  pf FAIL "git writable" "$gd is read-only here, so the run cannot create branches or commits (git may still print success). Use a clone on a writable disk as the run folder: git clone ${url:-<repo url>} ~/work/$(basename "$RUN_DIR"), then open that folder in Claude Code and run /sf-adsd:setup there. See docs/sandbox.md in the plugin"
 }
 
 # github_slug <remote url>: prints owner/repo for a github.com URL (https, ssh or git@), else returns 1.
@@ -131,6 +161,12 @@ preflight_run_files() {
       bad=1
     fi
   done
+  if [[ -n "$(git -C "$RUN_DIR" ls-files -- .sf-adsd 2>/dev/null)" ]]; then
+    pf FAIL "run files" ".sf-adsd/ is committed; it is the run's local state and never goes into git: git rm -r --cached .sf-adsd, commit, and add .sf-adsd/ to .git/info/exclude"
+    bad=1
+  elif ! git -C "$RUN_DIR" check-ignore -q .sf-adsd/ 2>/dev/null; then
+    pf WARN "run files" ".sf-adsd/ is not ignored; add the line .sf-adsd/ to .git/info/exclude (/sf-adsd:setup does this) so the run's state never goes into a commit"
+  fi
   [[ $bad == 0 ]] && pf PASS "run files" "not in git"
   if [[ -n "$(git -C "$RUN_DIR" ls-files -- .claude/settings.json 2>/dev/null)" ]] \
      && ! git -C "$RUN_DIR" diff --quiet -- .claude/settings.json 2>/dev/null; then

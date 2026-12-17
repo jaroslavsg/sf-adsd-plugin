@@ -50,6 +50,8 @@ Start each run in a fresh Claude Code session: every step re-reads the conversat
 
 Claude Code 2.1.275 or later, the Salesforce CLI (`sf`), `git`, `jq`, `perl` and `curl` (macOS has both), the GitHub CLI (`gh`), and an Atlassian Cloud site with Jira and Confluence. It works with Salesforce's own plugins (`salesforce-development`, `salesforce-code-quality`, `experience-lwc` from `forcedotcom/sf-skills`), which the run folder's settings turn on.
 
+Running Claude Code in a Docker sandbox? See [docs/sandbox.md](docs/sandbox.md): the run folder must be a clone with a writable `.git`, and GitHub needs a token in the sandbox.
+
 ## Diagrams
 
 Design diagrams are rendered to images by a Kroki service. The diagram source is sent to that service (`https://kroki.io` by default). For client work, self-host Kroki and set `diagrams.renderer` in `sf-adsd.json`. The source also stays in a collapsible section on the Confluence page.

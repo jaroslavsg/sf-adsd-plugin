@@ -122,3 +122,18 @@ check "build no longer pushes or opens PRs by hand" '! grep -qE "git push|gh pr 
 check "qa opens the docs PR with story-done" 'grep -qF "sf-adsd story-done <EPIC>" "$PLUGIN/skills/qa/SKILL.md"'
 check "design checks the design sections exist" 'grep -qF "sf-adsd design-section" "$PLUGIN/skills/design/SKILL.md"'
 check "deliver suggests a fresh session for a new run" 'grep -qF "fresh session" "$PLUGIN/skills/deliver/SKILL.md"'
+# 0.5.0: setup in a locked-down sandbox.
+SU="$PLUGIN/skills/setup/SKILL.md"
+check "setup excludes .sf-adsd/" 'grep -qF "\`.sf-adsd/\`" "$SU" && grep -F "info/exclude" "$SU" | grep -qF ".sf-adsd/"'
+check "setup checks the branch after a switch" 'grep -qF "git branch --show-current" "$SU"'
+check "setup gives the clone steps for a read-only .git" 'grep -qF "read-only" "$SU" && grep -qF "git clone" "$SU"'
+check "setup names the shell for commands the person runs" 'grep -qF "Git Bash" "$SU"'
+check "setup gives the settings fallback in a plain terminal" 'grep -qF "plain terminal" "$SU"'
+SB="$PLUGIN/docs/sandbox.md"
+check "docs/sandbox.md exists" '[[ -s "$SB" ]]'
+check "docs/sandbox.md names the shell before each code block" '[[ "$(grep -c "^\`\`\`" "$SB")" -gt 0 ]] && awk "/^\`\`\`[a-z]/ { if (prev !~ /(Git Bash|PowerShell|sandbox shell|any shell)/) bad=1 } { if (\$0 !~ /^[[:space:]]*\$/) prev=\$0 } END { exit bad }" "$SB"'
+for t in "core.autocrlf false" "--command" "gh auth token" "gh auth setup-git" "git reset origin/" ".sf-adsd/" "SSO"; do
+  check "docs/sandbox.md contains: $t" 'grep -qF -- "$t" "$SB"'
+done
+check "docs/sandbox.md never uses -t with \$(gh auth token)" '! grep -qF "\$(gh auth token)" "$SB"'
+check "the preparer guide says .sf-adsd/ is never committed" 'grep -qF ".sf-adsd/" "$PLUGIN/docs/run-preparer.md" && grep -qF "sandbox.md" "$PLUGIN/docs/run-preparer.md"'

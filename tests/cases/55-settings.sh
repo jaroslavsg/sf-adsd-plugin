@@ -32,3 +32,15 @@ for BR in '"git":{"branch":""}' '"x":1' '"git":{"branch":"run/*"}' '"git":{"bran
   R="$RUN/.claude/settings.json"
   check "settings add no branch rules for $BR" '! jq -e "(.permissions.allow[] | select(startswith(\"Bash(git switch run\") or . == \"Bash(git switch a b)\" or . == \"Bash(git switch a:b)\")) , (.permissions.deny[] | select(test(\"^Bash\\\\(git push\\\\*(run|a)\")))" "$R" >/dev/null'
 done
+# 0.5.0: --print, and a clear fallback when the file cannot be written (some sandboxes block it).
+new_run_folder
+run /dev/null bash -c 'cd "$1" && "$2" settings --print' _ "$RUN" "$CLI"
+expect "settings --print writes JSON to stdout" 0 '"Bash(sf-adsd *)"'
+check "settings --print writes no file" '[[ ! -e "$RUN/.claude/settings.json" ]]'
+check "settings --print output is valid JSON" 'jq -e .permissions <<<"$OUT" >/dev/null'
+new_run_folder
+mkdir -p "$RUN/.claude" && chmod a-w "$RUN/.claude"
+run /dev/null bash -c 'cd "$1" && "$2" settings' _ "$RUN" "$CLI"
+expect "a settings file that cannot be written fails" 1 "Could not write .claude/settings.json"
+expect "the failure names the full CLI path to run in a plain terminal" 1 "'$CLI' settings"
+chmod u+w "$RUN/.claude"
