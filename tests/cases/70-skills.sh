@@ -122,3 +122,42 @@ check "build no longer pushes or opens PRs by hand" '! grep -qE "git push|gh pr 
 check "qa opens the docs PR with story-done" 'grep -qF "sf-adsd story-done <EPIC>" "$PLUGIN/skills/qa/SKILL.md"'
 check "design checks the design sections exist" 'grep -qF "sf-adsd design-section" "$PLUGIN/skills/design/SKILL.md"'
 check "deliver suggests a fresh session for a new run" 'grep -qF "fresh session" "$PLUGIN/skills/deliver/SKILL.md"'
+# 0.5.0: setup in a locked-down sandbox.
+SU="$PLUGIN/skills/setup/SKILL.md"
+check "setup excludes .sf-adsd/" 'grep -qF "\`.sf-adsd/\`" "$SU" && grep -F "info/exclude" "$SU" | grep -qF ".sf-adsd/"'
+check "setup checks the branch after a switch" 'grep -qF "git branch --show-current" "$SU"'
+check "setup gives the clone steps for a read-only .git" 'grep -qF "read-only" "$SU" && grep -qF "git clone" "$SU"'
+check "setup names the shell for commands the person runs" 'grep -qF "Git Bash" "$SU"'
+check "setup gives the settings fallback in a plain terminal" 'grep -qF "plain terminal" "$SU"'
+SB="$PLUGIN/docs/sandbox.md"
+check "docs/sandbox.md exists" '[[ -s "$SB" ]]'
+check "docs/sandbox.md names the shell before each code block" '[[ "$(grep -c "^\`\`\`" "$SB")" -gt 0 ]] && awk "/^\`\`\`[a-z]/ { if (prev !~ /(Git Bash|PowerShell|sandbox shell|any shell)/) bad=1 } { if (\$0 !~ /^[[:space:]]*\$/) prev=\$0 } END { exit bad }" "$SB"'
+for t in "core.autocrlf false" "--command" "gh auth token" "gh auth setup-git" "git reset origin/" ".sf-adsd/" "SSO"; do
+  check "docs/sandbox.md contains: $t" 'grep -qF -- "$t" "$SB"'
+done
+check "docs/sandbox.md never uses -t with \$(gh auth token)" '! grep -qF "\$(gh auth token)" "$SB"'
+check "the preparer guide says .sf-adsd/ is never committed" 'grep -qF ".sf-adsd/" "$PLUGIN/docs/run-preparer.md" && grep -qF "sandbox.md" "$PLUGIN/docs/run-preparer.md"'
+# 0.6.0: editions.
+TF="$PLUGIN/skills/deliver/tracker-files.md"
+check "tracker-files.md exists" '[[ -s "$TF" ]]'
+for t in "sf-adsd item add" "sf-adsd item list" "sf-adsd item status" "sf-adsd item comment" "sf-adsd item update" "sf-adsd page put" "sf-adsd page get" "sf-adsd item export" "jira_history" "Story: <KEY>"; do
+  check "tracker-files.md maps: $t" 'grep -qF -- "$t" "$TF"'
+done
+DL="$PLUGIN/skills/deliver/SKILL.md"
+check "deliver takes the stage order from sf-adsd stages" 'grep -qF "sf-adsd stages next" "$DL"'
+check "deliver reads the edition" 'grep -qF "sf-adsd edition" "$DL"'
+check "deliver has the intake stage" 'grep -qF "## intake" "$DL" && grep -qF "sf-adsd state stage-start intake" "$DL"'
+check "deliver skips Atlassian with the files tracker" 'grep -qF "tracker files" "$DL"'
+check "gate.md shows each gate's place in the edition" 'grep -qF "sf-adsd stages gate <N>" "$G" && grep -qF "Approval <place> of <count>" "$G"'
+check "gate.md goes to the edition's next stage" 'grep -qF "sf-adsd stages next gate<N>" "$G"'
+check "gate.md has the local branches procedure" 'grep -qF "## Local branches (git.mode local)" "$G" && grep -qF "git merge --no-ff <branch>" "$G"'
+for s in build qa; do
+  check "$s explains git.mode local" 'grep -qF "git.mode local" "$PLUGIN/skills/$s/SKILL.md" && grep -qF "local:<branch>" "$PLUGIN/skills/$s/SKILL.md"'
+done
+for s in refine design build qa; do
+  check "$s follows tracker-files.md" 'grep -qF "tracker-files.md" "$PLUGIN/skills/$s/SKILL.md"'
+done
+check "qa exports the files tracker on the docs branch" 'grep -qF "sf-adsd item export docs/sf-adsd/<EPIC>" "$PLUGIN/skills/qa/SKILL.md"'
+check "release does not pull in local git mode" 'grep -qF "git.mode local" "$PLUGIN/skills/release/SKILL.md"'
+check "setup asks for the edition, tracker and git mode" 'for k in "\`edition\`" "\`tracker\`" "\`git.mode\`"; do grep -qF "| $k |" "$SU" || exit 1; done'
+check "the run-folder template has the edition keys with their defaults" 'jq -e ".edition == \"full\" and .tracker == \"jira\" and .git.mode == \"pr\"" "$PLUGIN/templates/run-folder/sf-adsd.json" >/dev/null'

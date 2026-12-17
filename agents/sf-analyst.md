@@ -19,6 +19,8 @@ The calling skill gives you:
 - the plugin root (templates are in `<plugin root>/templates/`);
 - on a re-run: the person's change request from the gate, and the existing epic key.
 
+**Tracker.** If the config's `tracker` is `files` (`sf-adsd edition` prints it), there is no Jira and no Confluence: first read `skills/deliver/tracker-files.md` in the folder `sf-adsd root` prints, then do every Jira and Confluence step below with the `sf-adsd item` and `sf-adsd page` commands it names. Keys, labels, statuses, page structure and your result stay as written.
+
 ## Steps
 
 1. Read the repo's `README.md`, `docs/guideline.md` and `docs/project-notes.md`. Note the naming rules and anything the notes say about the current solution, and treat the notes as possibly out of date.

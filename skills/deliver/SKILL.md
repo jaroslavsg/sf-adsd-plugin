@@ -20,6 +20,12 @@ sf-adsd state get .stage
 
 **The config.** Where a stage skill or an agent gets "the config", give it `sf-adsd.json` together with the run's Confluence space and parent page id from the run state (`sf-adsd state get .confluence.space`, `sf-adsd state get .confluence.parent_page_id`). `sf-adsd.json` holds no Confluence space: the person names it at the start of each run. `git.branch` is the integration branch: each story gets its own branch from it and a pull request into it, which the developer merges.
 
+**The edition.** `sf-adsd edition` prints the run folder's three settings from `sf-adsd.json`; give them to every stage skill and agent with the config:
+
+- `edition`: `full` (every stage), `build` (starts from stories the person already has: no refinement and no deploy check) or `plan` (refinement and design only: no code, no branches). `sf-adsd stages` lists the edition's stages in order; `sf-adsd stages next <stage>` prints the stage that follows.
+- `tracker`: `jira`, or `files`: no Jira and no Confluence. Read `tracker-files.md` in this folder before the first stage, and pass its path (`<plugin root>/skills/deliver/tracker-files.md`) to every agent: it maps each Jira and Confluence step to the `sf-adsd item` and `sf-adsd page` commands.
+- `git.mode`: `pr` (story branches pushed with pull requests), or `local`: story branches are committed in this folder only, nothing is pushed and GitHub is not used. The person merges each branch into the integration branch at gates 3 and 4.
+
 Never put the person's words or an agent's text inside shell quotes: pass free text on stdin with a quoted heredoc (`<<'EOF'`), as below.
 
 The run's notes live in `.sf-adsd/` (never committed):
@@ -27,8 +33,8 @@ The run's notes live in `.sf-adsd/` (never committed):
 | File | Written by | Holds |
 | --- | --- | --- |
 | `request.md` | this skill | the business request, word for word |
-| `stories.md` | refine | epic key, story keys in order |
-| `customizations.md` | refine | the existing-customizations list |
+| `stories.md` | refine, or intake | epic key, story keys in order |
+| `customizations.md` | refine, or intake | the existing-customizations list |
 | `design.md` | design | the design page URL, the technical story keys (`technical_stories`), the build order, the `## Branch plan`, the `diagrams` line and the proposed release test level |
 | `qa.md` | qa | review findings, AC results, criteria that need a person, bugs |
 
@@ -48,9 +54,12 @@ The run's notes live in `.sf-adsd/` (never committed):
 
 ## Stages, in order
 
+The full edition's stages are below; the run's own are those `sf-adsd stages` prints (the build edition has `intake` instead of `refine` and `gate1`, and ends after `gate4`; the plan edition ends after `gate2`).
+
 | Stage | How |
 | --- | --- |
 | setup | below |
+| intake | below (build edition only), with no gate |
 | refine | `/sf-adsd:refine`, which ends with gate1 |
 | gate1 | `gate.md` in this folder, gate 1 |
 | design | `/sf-adsd:design`, which ends with gate2 |
@@ -63,20 +72,33 @@ The run's notes live in `.sf-adsd/` (never committed):
 | gate5 | `gate.md`, gate 5 |
 | done | `sf-adsd tokens` (show the person its weighted totals by stage and agent, and the largest tool results), `sf-adsd state stage-start done`, then `/sf-adsd:status` |
 
-Run each stage by invoking its skill. When a stage ends, go straight to the next one; stop only at a gate or a question.
+Run each stage by invoking its skill. When a stage ends, go straight to the next one (`sf-adsd stages next <stage>`, never the next row of this table); stop only at a gate or a question.
 
 ## setup
 
 1. `sf-adsd state stage-start setup`.
 2. `sf-adsd preflight`. If anything fails, tell the person what to do in plain words (an org login is `sf org login web --alias <alias>`; the `origin` remote, the integration branch on it, and a local integration branch that matches `origin` must be fixed now, because every story branch starts from it and every pull request goes into it), wait, and run it again.
-3. Check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `searchJiraIssuesUsingJql` with `project = <jira.projectKey>` and `maxResults: 1` runs without an error (an error means the project is missing or not visible). Use only the tools of this plugin's own `atlassian` server, never another Atlassian connector, here and in every stage. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
+3. With `tracker files`, skip steps 3 to 5 (no Atlassian and no Confluence space) and go to step 6. Otherwise, check Atlassian: `getAccessibleAtlassianResources` lists the `jira.site` from the config; `searchJiraIssuesUsingJql` with `project = <jira.projectKey>` and `maxResults: 1` runs without an error (an error means the project is missing or not visible). Use only the tools of this plugin's own `atlassian` server, never another Atlassian connector, here and in every stage. If the Atlassian tools are missing or ask for sign-in, tell the person: type `/mcp`, choose `atlassian`, sign in, then reply "done".
 4. The Confluence space. If `sf-adsd state get .confluence.parent_page_id` already prints an id (setup is being resumed), skip to step 6. Otherwise look for the space the previous run in this folder used: find `.sf-adsd/archive/*/state.json` with the Glob tool, and read the one with the newest run id (the folder names sort by time) with the Read tool; its `confluence.space` is the suggestion. Ask, as a question (record it with `sf-adsd state await question` first):
 
    > Which Confluence space should this run's pages go to? Reply with its key<, or **ok** for `<previous key>`, the space the last run used>.
 
    Offer the previous key only as a suggestion; never use it without the person's reply.
 5. Check the space with `executeRead`, `name: "getConfluenceSpace"`, `inputs: {"spaceIdOrKey": "<key>"}`; keep its numeric id. If it does not exist, say so and ask again. Then create the run's parent page in the space root with `createConfluenceContent` (`contentType: "page"`, `parent: {"spaceId": "<numeric space id>"}`): title `<run id>: <first line of the request>` (`sf-adsd state get .run_id`), HTML body of one paragraph saying it holds the pages of this sf-adsd run and is renamed after the epic at refinement. If the page cannot be created, tell the person the run user cannot write in that space and ask for another key or for access. Record both: `sf-adsd state confluence <space key> <page id>`.
-6. `sf-adsd state stage-end setup done`, then tell the person the run has started and what happens next: Claude studies the org and writes the stories, then asks them to check the stories.
+6. `sf-adsd state stage-end setup done`, then tell the person the run has started, its edition in a few words, and what happens next: in the full and plan editions Claude studies the org and writes the stories, then asks them to check the stories; in the build edition Claude reads their stories, then writes the design.
+
+## intake
+
+The build edition's first stage: the stories already exist, so there is no refinement and no gate 1.
+
+1. `sf-adsd state stage-start intake`.
+2. Find the stories. If the request names them (an epic key or story keys with the Jira tracker; a file path or pasted stories with the files tracker), use those. Otherwise ask, as a question (`sf-adsd state await question`): "Which stories should this run build? Reply with the epic key or the story keys" (Jira), or "Reply with the path of a Markdown file with the stories and their acceptance criteria, or paste them" (files).
+3. Read them:
+   - Jira: `searchJiraIssuesUsingJql` with `parent = <EPIC>` (or `key in (<keys>)`), fields summary, description, status; keep their order by key. Add the label `sf-adsd` to each with `editJiraIssue`, so later steps find them.
+   - Files: create the epic (`sf-adsd item add epic --label sf-adsd <first line of the request>`, the request as its body), then one story per story in the file or text, in order (`sf-adsd item add story --parent <EPIC> --label sf-adsd <summary>`), its text word for word as the body.
+4. Every story needs acceptance criteria: QA checks only those. List the stories without any and ask, as a question, whether to go on without them, or for the criteria.
+5. Write `.sf-adsd/stories.md` (the epic key, the story keys in order) and `.sf-adsd/customizations.md` with one line: `Not studied: the build edition starts from existing stories; the architect studies the org and the existing configuration.`
+6. `sf-adsd state stage-end intake done`, and go on with the design.
 
 ## Questions to the person
 
@@ -116,6 +138,6 @@ If any agent records a `preexisting_test_failures` event (tests that existed bef
 ## Rules
 
 - Act only on the org aliases, Jira project and integration branch in `sf-adsd.json`, and on the Confluence space in `sf-adsd state get .confluence.space`.
-- Never merge a pull request (the developer merges them at gates 3 and 4), never push the integration branch or `main`, never force-push, never deploy anywhere but the configured orgs.
+- Never merge a pull request or, with `git.mode local`, a story branch (the developer merges them at gates 3 and 4), never push the integration branch or `main`, never force-push, never deploy anywhere but the configured orgs. With `git.mode local`, never push at all.
 - Each stage's details go to its agents; keep your own messages to the person short.
 - If the person writes something unrelated to a pending gate or question, help them, then return to where the run stopped.

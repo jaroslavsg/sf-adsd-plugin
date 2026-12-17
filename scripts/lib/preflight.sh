@@ -10,37 +10,56 @@ pf() { # pf <PASS|WARN|FAIL> <check> <detail>
 
 preflight_main() {
   require_run_folder
-  local cfg="$RUN_DIR/sf-adsd.json" tool key val branch alias out
-  for tool in jq git sf gh; do
-    if command -v "$tool" >/dev/null 2>&1; then pf PASS "tool $tool" "found"; else pf FAIL "tool $tool" "not installed"; fi
-  done
-  preflight_cli_on_path
+  local cfg="$RUN_DIR/sf-adsd.json" tool key val branch alias edition tracker gitmode err tools keys
   if ! jq -e 'type == "object"' "$cfg" >/dev/null 2>&1; then
     pf FAIL "config sf-adsd.json is not valid JSON" "$cfg"
     echo "Preflight FAILED"; exit 1
   fi
-  for key in orgAlias jira.site jira.projectKey git.branch; do
+  if ! err="$( { cfg_edition && cfg_tracker && cfg_git_mode; } 2>&1 >/dev/null)" || [[ -n "$err" ]]; then
+    pf FAIL "edition" "$err"
+    echo "Preflight FAILED"; exit 1
+  fi
+  edition="$(cfg_edition)"; tracker="$(cfg_tracker)"; gitmode="$(cfg_git_mode)"
+  pf PASS "edition" "$edition, tracker $tracker, git.mode $gitmode"
+  # What the edition needs: gh only for pull requests, Jira keys only for the Jira tracker, git writes only with code.
+  tools="jq git sf"; [[ "$edition" != plan && "$gitmode" == pr ]] && tools="$tools gh"
+  for tool in $tools; do
+    if command -v "$tool" >/dev/null 2>&1; then pf PASS "tool $tool" "found"; else pf FAIL "tool $tool" "not installed"; fi
+  done
+  preflight_cli_on_path
+  keys="orgAlias git.branch"; [[ "$tracker" == jira ]] && keys="orgAlias jira.site jira.projectKey git.branch"
+  for key in $keys; do
     val="$(jq -r ".$key // empty" "$cfg")"
     if [[ -n "$val" ]]; then pf PASS "config $key" "$val"; else pf FAIL "config $key" "missing in sf-adsd.json"; fi
   done
-  branch="$(git -C "$RUN_DIR" branch --show-current 2>/dev/null)"
-  val="$(jq -r '.git.branch // empty' "$cfg")"
-  if [[ "$branch" == main || "$branch" == master ]]; then pf FAIL "git branch" "on $branch; runs never work on $branch"
-  elif [[ -n "$val" && "$branch" != "$val" ]]; then pf FAIL "git branch" "on $branch, config says $val"
-  else pf PASS "git branch" "$branch"; fi
+  if [[ "$edition" == plan ]]; then
+    preflight_git_writable WARN
+  else
+    branch="$(git -C "$RUN_DIR" branch --show-current 2>/dev/null)"
+    val="$(jq -r '.git.branch // empty' "$cfg")"
+    if [[ "$branch" == main || "$branch" == master ]]; then pf FAIL "git branch" "on $branch; runs never work on $branch"
+    elif [[ -n "$val" && "$branch" != "$val" ]]; then pf FAIL "git branch" "on $branch, config says $val"
+    else pf PASS "git branch" "$branch"; fi
+    preflight_git_writable FAIL
+  fi
   for key in orgAlias deployCheckOrgAlias; do
     alias="$(jq -r ".$key // empty" "$cfg")"
     if [[ -z "$alias" ]]; then
-      [[ "$key" == deployCheckOrgAlias ]] && pf WARN "deploy-check org" "none set; the deploy check will use the run org and is not a clean-org check"
+      [[ "$key" == deployCheckOrgAlias && "$edition" == full ]] && pf WARN "deploy-check org" "none set; the deploy check will use the run org and is not a clean-org check"
       continue
     fi
-    if out="$(sf org display --target-org "$alias" --json 2>/dev/null)"; then pf PASS "org login $alias" "connected"
-    else pf FAIL "org login $alias" "$(jq -r '.message // "no answer from sf"' <<<"$out" 2>/dev/null) Log in: sf org login web --alias $alias"; fi
+    preflight_org "$alias"
   done
-  local gh_ok=false
-  if gh auth status >/dev/null 2>&1; then pf PASS "gh login" "logged in"; gh_ok=true; else pf FAIL "gh login" "not logged in; run: gh auth login"; fi
-  preflight_remote "$gh_ok"
-  preflight_local_branch
+  if [[ "$edition" == plan ]]; then
+    pf SKIP "GitHub" "the plan edition writes no code: no branches, pushes or pull requests"
+  elif [[ "$gitmode" == local ]]; then
+    pf SKIP "GitHub" "git.mode local: story branches stay in this folder, nothing is pushed"
+  else
+    local gh_ok=false
+    if gh auth status >/dev/null 2>&1; then pf PASS "gh login" "logged in"; gh_ok=true; else pf FAIL "gh login" "not logged in; run: gh auth login"; fi
+    preflight_remote "$gh_ok"
+    preflight_local_branch
+  fi
   preflight_run_files
   if [[ $PF_FAILED == 0 ]]; then echo "Preflight PASSED"; else echo "Preflight FAILED"; exit 1; fi
 }
@@ -59,6 +78,37 @@ preflight_cli_on_path() {
   else
     pf WARN "sf-adsd on PATH" "plain sf-adsd runs $found, not this CLI ($cli). Call this CLI by its full path (.sf-adsd/cli-path), or remove the old plugin"
   fi
+}
+
+# preflight_org <alias>: the org answers. The JSON decides, not the exit code: sf can exit non-zero
+# when it cannot write its own logs (a sandbox that hides ~/.sf) and still print a good answer.
+preflight_org() {
+  local alias="$1" out status
+  out="$(sf org display --target-org "$alias" --json 2>/dev/null | sed -n '/^[[:space:]]*{/,$p')"
+  status="$(jq -r 'if (.result | type) == "object"
+      then (.result.connectedStatus // (if .result.id then "Connected" else "" end)) else "" end' <<<"$out" 2>/dev/null)"
+  if [[ "$status" == Connected ]]; then
+    pf PASS "org login $alias" "connected"
+  elif [[ -n "$status" ]]; then
+    pf FAIL "org login $alias" "$status; log in again: sf org login web --alias $alias"
+  else
+    pf FAIL "org login $alias" "$(jq -r '.message // "no answer from sf"' <<<"$out" 2>/dev/null || echo "no answer from sf") Log in: sf org login web --alias $alias"
+  fi
+}
+
+# preflight_git_writable <FAIL|WARN>: the run creates story branches and commits, so the repo's git folder
+# must be writable. Some sandboxes mount a shared folder's .git read-only: git then prints success and
+# changes nothing. The plan edition writes no code, so there it is only a warning.
+preflight_git_writable() {
+  local level="${1:-FAIL}" gd url
+  if ! gd="$(git -C "$RUN_DIR" rev-parse --absolute-git-dir 2>/dev/null)" || [[ -z "$gd" ]]; then
+    pf "$level" "git writable" "this folder is not a git repository"; return 0
+  fi
+  if [[ -w "$gd" && -w "$gd/objects" && -w "$gd/refs/heads" ]]; then
+    pf PASS "git writable" "$gd"; return 0
+  fi
+  url="$(git -C "$RUN_DIR" remote get-url origin 2>/dev/null)"
+  pf "$level" "git writable" "$gd is read-only here, so the run cannot create branches or commits (git may still print success). Use a clone on a writable disk as the run folder: git clone ${url:-<repo url>} ~/work/$(basename "$RUN_DIR"), then open that folder in Claude Code and run /sf-adsd:setup there. See docs/sandbox.md in the plugin"
 }
 
 # github_slug <remote url>: prints owner/repo for a github.com URL (https, ssh or git@), else returns 1.
@@ -131,6 +181,12 @@ preflight_run_files() {
       bad=1
     fi
   done
+  if [[ -n "$(git -C "$RUN_DIR" ls-files -- .sf-adsd 2>/dev/null)" ]]; then
+    pf FAIL "run files" ".sf-adsd/ is committed; it is the run's local state and never goes into git: git rm -r --cached .sf-adsd, commit, and add .sf-adsd/ to .git/info/exclude"
+    bad=1
+  elif ! git -C "$RUN_DIR" check-ignore -q .sf-adsd/ 2>/dev/null; then
+    pf WARN "run files" ".sf-adsd/ is not ignored; add the line .sf-adsd/ to .git/info/exclude (/sf-adsd:setup does this) so the run's state never goes into a commit"
+  fi
   [[ $bad == 0 ]] && pf PASS "run files" "not in git"
   if [[ -n "$(git -C "$RUN_DIR" ls-files -- .claude/settings.json 2>/dev/null)" ]] \
      && ! git -C "$RUN_DIR" diff --quiet -- .claude/settings.json 2>/dev/null; then

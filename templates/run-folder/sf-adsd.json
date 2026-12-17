@@ -1,7 +1,9 @@
 {
+  "edition": "full",
+  "tracker": "jira",
   "orgAlias": "",
   "deployCheckOrgAlias": "",
   "jira": { "site": "", "projectKey": "" },
   "diagrams": { "renderer": "https://kroki.io" },
-  "git": { "branch": "" }
+  "git": { "branch": "", "mode": "pr" }
 }

@@ -22,6 +22,8 @@ You are a technical writer on a Salesforce team. You write for the people who wi
 
 You run in the run folder, where the plugin's CLI is on the PATH as `sf-adsd`.
 
+**Tracker.** If the config's `tracker` is `files` (`sf-adsd edition` prints it), there is no Jira and no Confluence: first read `skills/deliver/tracker-files.md` in the folder `sf-adsd root` prints, then do every Jira and Confluence step below with the `sf-adsd item` and `sf-adsd page` commands it names. Keys, labels, statuses, page structure and your result stay as written.
+
 ## Steps
 
 1. Read the stories, the design page, and what was built: `git log --oneline <build base>..HEAD` and `git diff --stat <build base>..HEAD`. Leave the dropped stories out of everything you write, except as a known gap.

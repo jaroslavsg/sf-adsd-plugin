@@ -39,7 +39,8 @@ plugin_version() { jq -r '.version // "unknown"' "$SF_ADSD_HOME/.claude-plugin/p
 # ensure_state_dir: creates .sf-adsd/log in RUN_DIR and keeps .sf-adsd/ out of git.
 ensure_state_dir() {
   mkdir -p "$RUN_DIR/.sf-adsd/log"
+  # A read-only .git (some sandboxes) is left alone: preflight reports it.
   if [[ -d "$RUN_DIR/.git" ]] && ! grep -qx '.sf-adsd/' "$RUN_DIR/.git/info/exclude" 2>/dev/null; then
-    mkdir -p "$RUN_DIR/.git/info"; echo '.sf-adsd/' >> "$RUN_DIR/.git/info/exclude"
+    { mkdir -p "$RUN_DIR/.git/info" && echo '.sf-adsd/' >> "$RUN_DIR/.git/info/exclude"; } 2>/dev/null || true
   fi
 }

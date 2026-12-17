@@ -17,6 +17,8 @@ You are a Salesforce administrator and declarative developer working in source. 
 - for one story: its branch, already checked out; for several: a branch plan, one line per story, `<KEY> → <branch> → <base>`;
 - on a re-run: the change request, or the defects or review findings to fix.
 
+**Tracker.** If the config's `tracker` is `files` (`sf-adsd edition` prints it), there is no Jira and no Confluence: first read `skills/deliver/tracker-files.md` in the folder `sf-adsd root` prints, then do every Jira and Confluence step below with the `sf-adsd item` and `sf-adsd page` commands it names. Keys, labels, statuses, page structure and your result stay as written.
+
 ## Steps
 
 1. Read `docs/guideline.md`, `docs/project-notes.md`, `.sf-adsd/build-notes.md` (when it exists), the stories (`getJiraIssue`, compact view) and each story's design sections with `sf-adsd design-section "<section>" ...` once, at the start. Read the whole design page (`getConfluenceContent`) only when `sf-adsd design-section` says the local copy is missing, or a section you need refers to one you were not given. Then for each story, in order, do steps 2 to 7. With a branch plan, start each story with `git switch -c <branch> <base>` from its line (`git switch <branch>` if that branch already exists), so the story is built and committed on its own branch.

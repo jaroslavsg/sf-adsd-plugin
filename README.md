@@ -16,6 +16,18 @@ The run never merges a pull request, never pushes the integration branch and nev
 
 The plugin also records the run's numbers: time per stage, your messages by kind, approval rounds, failed deploys, hand edits, test results and Claude's own token use.
 
+## Editions
+
+Not every team wants the whole cycle, Jira access or GitHub. Three settings in the run folder's `sf-adsd.json` choose what a run does (`/sf-adsd:setup` asks for them):
+
+| Setting | Values |
+| --- | --- |
+| `edition` | `full` (default): the whole process above, five approvals. `build`: starts from stories you already have (Jira keys, or a Markdown file), then design, build, and review & QA; three approvals, no deploy check (run `/sf-adsd:release` on its own if you want one). `plan`: stories and a technical design only; two approvals, no code |
+| `tracker` | `jira` (default): Jira and Confluence. `files`: no Atlassian access; stories, bugs and pages are kept as files in the run folder and reach the repo as Markdown in `docs/sf-adsd/<epic key>/` with the docs pull request |
+| `git.mode` | `pr` (default): branches pushed to GitHub with pull requests. `local`: story branches stay in the run folder and you merge them yourself; no GitHub needed |
+
+The run's numbers are recorded the same way in every edition. Gates keep their ids (`gate3` is always the build gate), so runs stay comparable.
+
 ## Running a delivery
 
 Someone has prepared the run folder for you (see [docs/run-preparer.md](docs/run-preparer.md)). Then:
@@ -49,6 +61,8 @@ Start each run in a fresh Claude Code session: every step re-reads the conversat
 ## What it needs
 
 Claude Code 2.1.275 or later, the Salesforce CLI (`sf`), `git`, `jq`, `perl` and `curl` (macOS has both), the GitHub CLI (`gh`), and an Atlassian Cloud site with Jira and Confluence. It works with Salesforce's own plugins (`salesforce-development`, `salesforce-code-quality`, `experience-lwc` from `forcedotcom/sf-skills`), which the run folder's settings turn on.
+
+Running Claude Code in a Docker sandbox? See [docs/sandbox.md](docs/sandbox.md): the run folder must be a clone with a writable `.git`, and GitHub needs a token in the sandbox.
 
 ## Diagrams
 

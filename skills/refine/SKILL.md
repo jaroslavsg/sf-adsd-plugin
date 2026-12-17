@@ -8,6 +8,8 @@ argument-hint: "[change request]"
 
 `sf-adsd` is the plugin's CLI and `sf-adsd root` prints its folder (see the deliver skill); run from the run folder. Read `sf-adsd.json` for the config.
 
+**`tracker files`** (`sf-adsd edition`): every Jira and Confluence step follows `skills/deliver/tracker-files.md` (in the folder `sf-adsd root` prints), and its path goes to the agent. There is no Confluence space or parent page: skip the steps that read, check or rename them.
+
 1. `sf-adsd state stage-start refine`.
 2. Dispatch the `sf-analyst` agent with: the request from `.sf-adsd/request.md` word for word; the config (org alias, Jira site and project key, branch); the run's Confluence space and parent page id (`sf-adsd state get .confluence.space`, `sf-adsd state get .confluence.parent_page_id`; if the id is empty, tell the analyst there is no parent page); the plugin root; on a re-run, the change request and the epic key from `.sf-adsd/stories.md`.
 3. If the result is `needs-input`, follow "Questions to the person" in the deliver skill, then dispatch `sf-analyst` again with the answers.

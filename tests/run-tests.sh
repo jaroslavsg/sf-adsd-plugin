@@ -44,7 +44,7 @@ new_run_folder() {
 {"orgAlias":"practice-org","deployCheckOrgAlias":"practice-check","jira":{"site":"example.atlassian.net","projectKey":"PRAC"},"git":{"branch":"run/test"}}
 JSON
   git -C "$RUN" init -q -b run/test
-  printf '%s\n' "sf-adsd.json" ".mcp.json" >> "$RUN/.git/info/exclude"
+  printf '%s\n' "sf-adsd.json" ".mcp.json" ".sf-adsd/" >> "$RUN/.git/info/exclude"
   echo "# project" > "$RUN/README.md"
   git -C "$RUN" add README.md && git -C "$RUN" commit -qm "Initial"
 }

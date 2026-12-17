@@ -8,6 +8,10 @@ argument-hint: "[story keys to rebuild, or bug and finding keys to fix]"
 
 `sf-adsd` is the plugin's CLI and `sf-adsd root` prints its folder (see the deliver skill); run from the run folder. Read `sf-adsd.json` for the config. `git.branch` is the integration branch: every story is built on its own branch and reaches the integration branch only through a pull request that the developer merges at gate 3. Never merge a PR and never push the integration branch.
 
+**`git.mode local`** (`sf-adsd edition`): nothing is pushed and GitHub is not used. Each "PR" below is the local branch, logged with `url` `local:<branch>`. Read its state from `sf-adsd prs build` (or `qa`) instead of `gh pr view`. On resume, a story, fix or docs branch counts as done when the run log has a `pr` event for it, instead of `gh pr list --head`. Skip every `git pull --ff-only`. `sf-adsd story-done` pushes nothing: it checks the branch, logs it and prints `local:<branch>` instead of a URL. "Merge after #<n>" lines name the branches. "Close it without merging" means deleting the branch (`git branch -D`), which the person does.
+
+**`tracker files`**: every Jira and Confluence step follows `skills/deliver/tracker-files.md` (in the folder `sf-adsd root` prints). A PR body starts with `Story: <KEY>` instead of the Jira link.
+
 The run log is `.sf-adsd/log/run.jsonl`. A story's latest PR and its branch: `jq -rs --arg s '<KEY>' '[.[] | select(.type == "pr" and .story == $s and (.branch // "" | startswith("feature/")))] | last // empty | "\(.url) \(.branch)"' .sf-adsd/log/run.jsonl`. Its state: `gh pr view <url> --json state --jq .state`. A story is dropped when the log has a `story_dropped` event for it.
 
 ## Start

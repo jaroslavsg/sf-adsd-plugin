@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.6.0 (2026-12-17)
+
+Editions: a run can do less than the whole cycle, and can run without Jira and Confluence or without GitHub. Three settings in `sf-adsd.json` choose it; their defaults keep the 0.5.0 process unchanged.
+
+- `edition`:
+  - `full` (default);
+  - `build`: a new `intake` stage reads existing stories (Jira keys, or a Markdown file), then design, build, review and QA, with three approvals and no deploy check;
+  - `plan`: refine and design, with two approvals and no code.
+  - `sf-adsd stages` lists the edition's stages, and the deliver skill follows them. Gates keep their ids (`gate3` is always the build gate) and show their place: "Approval 2 of 3".
+- `tracker: files`:
+  - no Atlassian: `sf-adsd item` (epics, stories, bugs) and `sf-adsd page` keep the run's work in `.sf-adsd/tracker/`;
+  - `skills/deliver/tracker-files.md` maps every Jira and Confluence step to them, and every agent reads it;
+  - qa exports the items and pages on the docs branch to `docs/sf-adsd/<EPIC>/`;
+  - setup skips the Atlassian sign-in and the Confluence space.
+- `git.mode: local`:
+  - story, fix and docs branches stay in the run folder;
+  - `sf-adsd story-done` pushes nothing and logs `url` `local:<branch>`;
+  - `sf-adsd prs` and `sf-adsd pr-edits` read those branches from git (MERGED once in the integration branch, CLOSED when deleted unmerged);
+  - the person merges with `git merge --no-ff` at gates 3 and 4.
+- Preflight checks only what the edition needs. It prints `edition: <e>, tracker <t>, git.mode <m>` and fails on an unknown value. It needs no Jira keys with the files tracker, no `gh` or `origin` with local git, and no writable `.git` in the plan edition (a warning there).
+- New CLI commands: `sf-adsd edition`, `sf-adsd stages`, `sf-adsd item`, `sf-adsd page`.
+- For a run: the run-folder template `sf-adsd.json` has `edition`, `tracker` and `git.mode` with their defaults. A folder prepared earlier, without them, runs as the full edition with Jira and pull requests.
+
+## 0.5.0 (2026-12-17)
+
+Fixes from an independent test in a locked-down Docker sandbox on Windows. There, `.git` is read-only, `~/.sf` cannot be read and `.claude/settings.json` cannot be written. A run's process, gates and metrics are unchanged.
+
+- Preflight checks that git can write in the run folder (`git writable`). A read-only `.git` (a folder shared from the host in direct mode) used to make `git switch -c` print success and change nothing. Preflight now fails and gives the way out: a clone on the sandbox's own disk as the run folder. Setup checks `git branch --show-current` after any switch.
+- The org check reads `connectedStatus` from `sf org display --json` instead of trusting the exit code. `sf` can exit non-zero when it cannot write its own logs and still be connected. A status other than Connected is named in the failure.
+- `.sf-adsd/` (the run's local state) is now in setup's exclude list and documented. Preflight fails when it is committed and warns when it is not ignored. The CLI no longer prints errors when it cannot add it to a read-only exclude file.
+- `sf-adsd settings`: when the file cannot be written, it prints the command with the CLI's full path to run in a plain terminal (in a sandbox: a sandbox shell, where the plugin is installed). New `--print` shows the merged settings without writing them.
+- Commands the person runs say where they run (Claude Code, Git Bash, Terminal or a sandbox shell). Windows steps no longer use bash syntax in cmd or PowerShell.
+- New `docs/sandbox.md`:
+  - the sandbox's GitHub token (`sbx secret set github ... --command "gh auth token"`, SSO authorization, `gh auth setup-git`);
+  - installing over HTTPS;
+  - the run folder as a clone on the sandbox's disk;
+  - `core.autocrlf false`;
+  - bringing an existing folder onto the integration branch from the host.
+- For a run: preflight has two new lines (`git writable`, and the `.sf-adsd/` check under `run files`). Folders prepared with 0.4.0 get `.sf-adsd/` excluded by the session-start hook as before; rerun `/sf-adsd:setup` to add it explicitly.
+
 ## 0.4.0 (2026-12-16)
 
 Lessons from the booking-upgrade delivery run on 0.3.0 (twelve stories, about 17.7M weighted tokens): fewer agent starts, fewer failed deploys, token metrics in the CLI, and Atlassian tools that match the plugin's own server.
