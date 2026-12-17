@@ -21,6 +21,7 @@ Editions: a run can do less than the whole cycle, and can run without Jira and C
   - the person merges with `git merge --no-ff` at gates 3 and 4.
 - Preflight checks only what the edition needs. It prints `edition: <e>, tracker <t>, git.mode <m>` and fails on an unknown value. It needs no Jira keys with the files tracker, no `gh` or `origin` with local git, and no writable `.git` in the plan edition (a warning there).
 - New CLI commands: `sf-adsd edition`, `sf-adsd stages`, `sf-adsd item`, `sf-adsd page`.
+- For a run: the run-folder template `settings.json` names this repo (`jaroslavsg/sf-adsd-plugin`) as the `sf-adsd` marketplace, and the preparer guide installs from it.
 - For a run: the run-folder template `sf-adsd.json` has `edition`, `tracker` and `git.mode` with their defaults. A folder prepared earlier, without them, runs as the full edition with Jira and pull requests.
 
 ## 0.5.0 (2026-12-17)

@@ -2,7 +2,7 @@
 S="$PLUGIN/templates/run-folder/settings.json"
 check "settings template is valid JSON" 'jq -e . "$S" >/dev/null'
 check "settings template enables the four plugins" '[[ "$(jq -c "[.enabledPlugins | to_entries[] | select(.value) | .key] | sort" "$S")" == "[\"experience-lwc@salesforce\",\"salesforce-code-quality@salesforce\",\"salesforce-development@salesforce\",\"sf-adsd@sf-adsd\"]" ]]'
-check "settings template knows both marketplaces" '[[ "$(jq -r "[.extraKnownMarketplaces[].source.repo] | sort | join(\" \")" "$S")" == "forcedotcom/sf-skills ideaport-riga/ai-driven-sf-delivery" ]]'
+check "settings template knows both marketplaces" '[[ "$(jq -r "[.extraKnownMarketplaces[].source.repo] | sort | join(\" \")" "$S")" == "forcedotcom/sf-skills jaroslavsg/sf-adsd-plugin" ]]'
 check "settings template denies pushes to main" 'jq -e ".permissions.deny | index(\"Bash(git push*main*)\")" "$S" >/dev/null'
 check "settings template denies force pushes" 'jq -e ".permissions.deny | index(\"Bash(git push --force*)\")" "$S" >/dev/null'
 check "settings template allows the story, fix and docs branch commands" '[[ "$(jq -r "[\"Bash(git switch feature/*)\",\"Bash(git switch fix/*)\",\"Bash(git switch docs/*)\",\"Bash(git switch -c feature/*)\",\"Bash(git switch -c fix/*)\",\"Bash(git switch -c docs/*)\",\"Bash(git merge --no-edit feature/*)\",\"Bash(git pull --ff-only*)\",\"Bash(git fetch*)\",\"Bash(git push -u origin feature/*)\",\"Bash(git push -u origin fix/*)\",\"Bash(git push -u origin docs/*)\",\"Bash(git push origin feature/*)\",\"Bash(git push origin fix/*)\",\"Bash(git push origin docs/*)\",\"Bash(gh pr list*)\"] - .permissions.allow | length" "$S")" == 0 ]]'
