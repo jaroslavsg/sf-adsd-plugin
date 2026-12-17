@@ -8,6 +8,10 @@ argument-hint: "[change request]"
 
 `sf-adsd` is the plugin's CLI and `sf-adsd root` prints its folder (see the deliver skill); run from the run folder. Read `sf-adsd.json` for the config. `git.branch` is the integration branch: gate 3's merges are in it, and every fix and the docs update reach it only through a pull request that the developer merges at gate 4. Never merge a PR and never push the integration branch.
 
+**`git.mode local`** (`sf-adsd edition`): nothing is pushed and GitHub is not used. Each "PR" below is the local branch, logged with `url` `local:<branch>`. Read its state from `sf-adsd prs build` (or `qa`) instead of `gh pr view`. On resume, a story, fix or docs branch counts as done when the run log has a `pr` event for it, instead of `gh pr list --head`. Skip every `git pull --ff-only`. `sf-adsd story-done` pushes nothing: it checks the branch, logs it and prints `local:<branch>` instead of a URL. "Merge after #<n>" lines name the branches. "Close it without merging" means deleting the branch (`git branch -D`), which the person does.
+
+**`tracker files`**: every Jira and Confluence step follows `skills/deliver/tracker-files.md` (in the folder `sf-adsd root` prints). A PR body starts with `Story: <KEY>` instead of the Jira link.
+
 What the agents need:
 
 - the build stage's start commit: `sf-adsd state get .stages.build.base_sha`;
@@ -42,6 +46,8 @@ What the agents need:
    Pages: <how-it-works page URL>, <design page URL>
    EOF
    ```
+
+   With `tracker files`, first export the run's items and pages on the docs branch, so they reach the repo with the docs: `sf-adsd item export docs/sf-adsd/<EPIC>`, then commit them there (`git add docs/sf-adsd`, a commit starting with `<EPIC>`), after the writer's commit.
 
    Run it outside the sandbox (it pushes). It pushes the branch, opens the PR into the integration branch (or reuses the open one) and logs the `pr` event; its exits are as in the build skill's "Each story" step 5.
    Read the branch the docs went on wherever this says `docs/<EPIC>`. For an OPEN PR the same command pushes and logs the new head without a new PR. With no commit (nothing in the notes changed), open no PR and say so at the gate. Then `git switch <git.branch>`.

@@ -80,3 +80,7 @@ check "the how-it-works template has a user-view diagram" 'grep -qF "sf-adsd dia
 check "the architect skips the pages story only with no page changes and no component access" 'grep -qF "no page changes and no component access to give" "$A" && ! grep -qF "(for example, no page changes)" "$A"'
 check "the design template skips the pages story only with no page changes and no component access" 'grep -qF "no page changes and no component access to give" "$T"'
 check "check_blocked names the pages story too" 'grep -qF "pages story" "$PLUGIN/agents/sf-config-dev.md" && sed -n "/check_blocked/p" "$PLUGIN/skills/build/SKILL.md" | grep -qF "pages story"'
+# 0.6.0: with the files tracker every agent works from tracker-files.md.
+for a in $AGENTS; do
+  check "$a follows tracker-files.md with the files tracker" 'grep -qF "skills/deliver/tracker-files.md" "$PLUGIN/agents/$a.md"'
+done

@@ -19,6 +19,14 @@ The plugin creates none of these; each run has its own.
 | The project repo | Cloned, on the integration branch (for example `develop`, never `main`), which exists on `origin`, is fetched, and is not ahead of `origin/<branch>` (if it is behind, `git pull --ff-only`); with `docs/guideline.md` and `docs/project-notes.md` if the project has them. Its `origin` is the GitHub repo and must have the integration branch (the story pull requests go into it) |
 | GitHub CLI | Logged in (`gh auth login`), to open and read the story pull requests |
 
+## Choose the edition
+
+`/sf-adsd:setup` asks for the edition (`full`, `build` or `plan`), the tracker (`jira` or `files`) and the git mode (`pr` or `local`); the [README](../README.md#editions) says what each does. What must exist depends on them:
+
+- With `tracker files`, skip the Jira project and the Atlassian user in the table above.
+- With `git.mode local`, skip GitHub: the repo needs no `origin`, and `gh` is not needed.
+- In the plan edition, skip GitHub and the deploy-check org: the run writes no code.
+
 ## Set up the run folder
 
 1. Open the cloned repo, on the integration branch, in Claude Code.

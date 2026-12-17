@@ -9,7 +9,7 @@ This file lives in `.claude/`, not the repo root: `claude plugin validate --stri
 | Path | What it is |
 | --- | --- |
 | `scripts/sf-adsd` | The CLI: run state, hooks, metrics, preflight, settings. Sources every `scripts/lib/*.sh` |
-| `scripts/lib/*.sh` | `run.sh` shared helpers, `state.sh`, `hooks.sh`, `metrics.sh`, `prs.sh`, `preflight.sh`, `diagram.sh`, `settings.sh` |
+| `scripts/lib/*.sh` | `run.sh` shared helpers, `config.sh` (edition, tracker, git mode; `sf-adsd edition`, `sf-adsd stages`), `state.sh`, `hooks.sh`, `metrics.sh`, `prs.sh` (also `git.mode local`), `tracker.sh` (the files tracker: `sf-adsd item`, `sf-adsd page`), `preflight.sh`, `diagram.sh`, `settings.sh` |
 | `hooks/hooks.json` | The plugin's hooks: they call `sf-adsd hook <prompt\|edit\|stop\|session-start>` and act only inside a run folder |
 | `skills/<name>/SKILL.md` | `deliver` (orchestrator, with `gate.md`), the stage skills `refine`, `design`, `build`, `qa`, `release`, plus `status` and `setup` |
 | `agents/sf-*.md` | The eight delivery subagents |
@@ -29,6 +29,7 @@ This file lives in `.claude/`, not the repo root: `claude plugin validate --stri
 - Skills, agents and templates stay generic: no words from a particular project or org (the 60-agents test fails on any).
 - Skills call the CLI by name (`sf-adsd ...`) and never name a server-prefixed MCP tool (`mcp__...`).
 - Every agent has frontmatter `name` (same as its file), `description` and `model`, and the sections `## Role`, `## Inputs`, `## Steps`, `## Rules`, `## Result`. `sf-qa`, `sf-tech-writer` and `sf-config-dev` run on `sonnet`, the rest on `inherit`. Analyst, architect, reviewer and QA cannot edit files.
+- Editions: the defaults (`edition: full`, `tracker: jira`, `git.mode: pr`) must behave as before. Skills and agents branch on `sf-adsd edition`; Jira and Confluence steps for `tracker: files` live in one place, `skills/deliver/tracker-files.md`, not in each file.
 - A change to `templates/run-folder/` reaches every later run. Runs are compared with each other, so say in the CHANGELOG what changed for a run.
 
 ## Checking a change

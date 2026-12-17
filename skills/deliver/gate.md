@@ -1,6 +1,8 @@
 # Approval gate
 
-Used after refine (gate 1), design (gate 2), build (gate 3), review and QA (gate 4) and the deploy check (gate 5). `sf-adsd` is the plugin's CLI (see the deliver skill); `git.branch` in `sf-adsd.json` is the integration branch.
+Used after refine (gate 1), design (gate 2), build (gate 3), review and QA (gate 4) and the deploy check (gate 5). `sf-adsd` is the plugin's CLI (see the deliver skill); `git.branch` in `sf-adsd.json` is the integration branch. The gates keep these numbers in every edition (`gate3` is always the build gate); the person sees each gate's place in the run's edition: `sf-adsd stages gate <N>` prints it, for example `3 of 5` for the build gate in the full edition; the build edition has three gates and the plan edition two.
+
+With `tracker files`, the Jira and Confluence steps and links below follow `tracker-files.md` in this folder. With `git.mode local`, "pull request" below means a local story branch: see "Local branches" at the end.
 
 ## Open the gate
 
@@ -13,7 +15,7 @@ Used after refine (gate 1), design (gate 2), build (gate 3), review and QA (gate
 Keep it under 20 lines, in plain words:
 
 ```
-**Approval <N> of 5: <what to approve>**
+**Approval <place> of <count>: <what to approve>**
 
 Done: <3 to 5 short lines on what was produced>
 
@@ -60,7 +62,7 @@ EOF
 
 The person's words are already in the run log (the prompt hook records every message), so these commands take no text.
 
-- "ok", "yes", "approve" or the like: at gates 3 and 4, first "Merged pull requests" below; it may wait or return to the build stage instead. Then `sf-adsd state gate <N> approve`, `sf-adsd state stage-end gate<N> done`, and go to the next stage (after gate 5: `done`, in the deliver skill).
+- "ok", "yes", "approve" or the like: at gates 3 and 4, first "Merged pull requests" below; it may wait or return to the build stage instead. Then `sf-adsd state gate <N> approve`, `sf-adsd state stage-end gate<N> done`, and go to the next stage: `sf-adsd stages next gate<N>` (after the edition's last gate it prints `done`, in the deliver skill). In the plan edition, gate 2's "ok" ends the run: say that the stories and the design are ready to build, and how (a build edition run in this folder, or a person).
 - Anything else that asks for a change: `sf-adsd state gate <N> changes`, then, with the person's words unchanged as the change request:
   - gate 1: `/sf-adsd:refine`; gate 2: `/sf-adsd:design`; gate 4: `/sf-adsd:qa`.
   - gate 3: the build stage again (`/sf-adsd:build` with the named story keys; it runs `sf-adsd state stage-start build`) on the stories' existing branches: its push updates their PRs.
@@ -85,3 +87,11 @@ Gate 3 checks the build PRs (`build` below), gate 4 the fix and docs PRs (`qa`).
    - Exit 1 (commits not in the local repo): `git fetch origin` and run it once more. If it still fails, tell the person the hand edits on that PR could not be counted (most likely it was not merged with a merge commit) and go on.
    - Exit 3: as for `sf-adsd prs` exit 3 in step 1.
 6. **Sync the run org** with what was merged: the files from `git diff --name-only --diff-filter=AMR <build base>..HEAD -- force-app` (build base: `sf-adsd state get .stages.build.base_sha`), deployed with the `platform-metadata-deploy` skill to `orgAlias`. Record it: `sf-adsd state event deploy '{"purpose":"sync","outcome":"<Succeeded|Failed>","files":<n>}'`. If it failed, tell the person the top errors in plain words, then fix them without leaving the gate: for each story the errors touch, the developer agent (as in the build skill) on a new branch `fix/<story key>` from the integration branch (`-2`, `-3` if it exists), pushed with a PR and logged as a `pr` event with the story key as `story`, as the build skill does. Then send this gate's message again with the fix PRs (`sf-adsd state await gate`; no `state gate` call: the person did not ask for a change).
+
+## Local branches (git.mode local)
+
+Nothing is pushed and GitHub is not used: each story, fix and docs update is a branch in the run folder, logged with `url` `local:<branch>`. `sf-adsd prs` and `sf-adsd pr-edits` read these branches from git: **MERGED** when the branch's head is in the integration branch, **OPEN** while it is not, **CLOSED** when the branch was deleted unmerged (its story is dropped, as for a closed pull request). There is no conflict check: a conflict shows when the person merges.
+
+- At gates 3 and 4, list the branches (not pull requests) in the same order, and ask the person to review each (`git log -p <integration branch>..<branch>`) and merge it into the integration branch themselves, in that order, with a merge commit: `git switch <git.branch>`, then `git merge --no-ff <branch>` for each, in a terminal in this folder. Deleting an unmerged branch (`git branch -D <branch>`) drops its story. The last line is: Reply **ok** once you have merged them, or say what to change.
+- Skip every `git pull --ff-only` and `git fetch origin`: the integration branch is local and already holds the merges.
+- Never merge a branch yourself, and never push.

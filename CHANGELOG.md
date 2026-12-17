@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.0 (2026-12-17)
+
+Editions: a run can do less than the whole cycle, and can run without Jira and Confluence or without GitHub. Three settings in `sf-adsd.json` choose it; their defaults keep the 0.5.0 process unchanged.
+
+- `edition`:
+  - `full` (default);
+  - `build`: a new `intake` stage reads existing stories (Jira keys, or a Markdown file), then design, build, review and QA, with three approvals and no deploy check;
+  - `plan`: refine and design, with two approvals and no code.
+  - `sf-adsd stages` lists the edition's stages, and the deliver skill follows them. Gates keep their ids (`gate3` is always the build gate) and show their place: "Approval 2 of 3".
+- `tracker: files`:
+  - no Atlassian: `sf-adsd item` (epics, stories, bugs) and `sf-adsd page` keep the run's work in `.sf-adsd/tracker/`;
+  - `skills/deliver/tracker-files.md` maps every Jira and Confluence step to them, and every agent reads it;
+  - qa exports the items and pages on the docs branch to `docs/sf-adsd/<EPIC>/`;
+  - setup skips the Atlassian sign-in and the Confluence space.
+- `git.mode: local`:
+  - story, fix and docs branches stay in the run folder;
+  - `sf-adsd story-done` pushes nothing and logs `url` `local:<branch>`;
+  - `sf-adsd prs` and `sf-adsd pr-edits` read those branches from git (MERGED once in the integration branch, CLOSED when deleted unmerged);
+  - the person merges with `git merge --no-ff` at gates 3 and 4.
+- Preflight checks only what the edition needs. It prints `edition: <e>, tracker <t>, git.mode <m>` and fails on an unknown value. It needs no Jira keys with the files tracker, no `gh` or `origin` with local git, and no writable `.git` in the plan edition (a warning there).
+- New CLI commands: `sf-adsd edition`, `sf-adsd stages`, `sf-adsd item`, `sf-adsd page`.
+- For a run: the run-folder template `sf-adsd.json` has `edition`, `tracker` and `git.mode` with their defaults. A folder prepared earlier, without them, runs as the full edition with Jira and pull requests.
+
 ## 0.5.0 (2026-12-17)
 
 Fixes from an independent test in a locked-down Docker sandbox on Windows. There, `.git` is read-only, `~/.sf` cannot be read and `.claude/settings.json` cannot be written. A run's process, gates and metrics are unchanged.

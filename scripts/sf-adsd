@@ -6,6 +6,10 @@
 #                                                                        run state and run log
 #   sf-adsd hook <prompt|edit|stop|session-start>                        hook entry points (JSON on stdin)
 #   sf-adsd preflight                                                    checks before a run
+#   sf-adsd edition                                                      the run's edition, tracker and git mode (sf-adsd.json)
+#   sf-adsd stages [next <stage> | gate <N>]                             the edition's stages in order, the next one, or a gate's place
+#   sf-adsd item <add|get|list|status|comment|update|export> ...         the files tracker's epics, stories and bugs (tracker: files)
+#   sf-adsd page <put|get|list> [<name>]                                 the files tracker's pages (tracker: files)
 #   sf-adsd prs <build|qa>                                               state of the run's story PRs (exit 1 while one is open)
 #   sf-adsd pr-edits <build|qa>                                          logs hand edits made on merged story PRs
 #   sf-adsd story-done <key> <branch> <base> <title>                     pushes a committed story branch, opens or reuses its PR (body on stdin)
@@ -33,6 +37,10 @@ case "$cmd" in
   state) state_main "$@" ;;
   hook) hook_main "$@" ;;
   preflight) preflight_main "$@" ;;
+  edition) edition_main "$@" ;;
+  stages) stages_main "$@" ;;
+  item) item_main "$@" ;;
+  page) page_main "$@" ;;
   prs) prs_main "$@" ;;
   pr-edits) pr_edits_main "$@" ;;
   story-done) story_done_main "$@" ;;

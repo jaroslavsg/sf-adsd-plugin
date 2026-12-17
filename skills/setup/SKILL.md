@@ -31,19 +31,22 @@ Call it `<plugin>`. The templates are in `<plugin>/templates/run-folder/`, and t
 
 ## 3. Ask for the run's values
 
-Ask one short question at a time, and show what you will write before writing it.
+Ask one short question at a time, and show what you will write before writing it. Start with the edition, the tracker and the git mode: they decide which of the other values are needed.
 
 | Value | What it is |
 | --- | --- |
+| `edition` | `full` (default): the whole process, from the business request to a deploy check, five approvals. `build`: starts from stories that already exist (Jira keys, or a Markdown file), then design, build and review & QA, three approvals, no deploy check. `plan`: stories and a technical design only, two approvals, no code and no git branches |
+| `tracker` | `jira` (default): stories in Jira and pages in Confluence. `files`: no Atlassian access needed; the run keeps its stories, bugs and pages as files in `.sf-adsd/tracker/`, and the docs pull request copies them to `docs/sf-adsd/<epic key>/` in the repo |
+| `git.mode` | `pr` (default): each story on a branch pushed to GitHub with a pull request. `local`: the branches stay in this folder, nothing is pushed, no GitHub needed; the person merges them into the integration branch. Not asked in the plan edition |
 | `orgAlias` | The Salesforce CLI alias of the org this run builds in (`sf org list` shows them) |
 | `deployCheckOrgAlias` | The alias of a fresh org on the same baseline, used only for the final check-only deploy. It may be empty: the check then runs on the run org and is labelled "not a clean-org check" |
-| `jira.site` | The Atlassian site, such as `yourcompany.atlassian.net` |
-| `jira.projectKey` | The key of this run's own Jira project |
+| `jira.site` | The Atlassian site, such as `yourcompany.atlassian.net`. Only with the Jira tracker |
+| `jira.projectKey` | The key of this run's own Jira project. With the files tracker it is optional: it becomes the prefix of the item keys (`RUN` without it) |
 | `git.branch` | The integration branch (the current branch), for example `develop`. Stories get their own branches from it and pull requests into it; the run never pushes it |
 
 ## 4. Write the files
 
-- `sf-adsd.json`: the template `<plugin>/templates/run-folder/sf-adsd.json` with the values filled in.
+- `sf-adsd.json`: the template `<plugin>/templates/run-folder/sf-adsd.json` with the values filled in. Check it with `"<plugin>/scripts/sf-adsd" edition`, which prints the three settings or names a wrong value.
 - `.claude/settings.json`: run `"<plugin>/scripts/sf-adsd" settings`. It writes the plugin's settings, keeps everything already in the file (including its own allow and deny rules), and allows Salesforce CLI commands without asking only on the two org aliases from `sf-adsd.json`. Show the result. If an alias changes later, run it again.
   - If it fails with "Could not write .claude/settings.json" (Claude Code, or the sandbox it runs in, may not write that file), give the person the command it printed, with its full path, to run in a plain terminal in this folder: in a sandbox, a shell inside the sandbox (not on the host: the plugin is installed only inside the sandbox). `"<plugin>/scripts/sf-adsd" settings --print` shows what it will write. Wait for "done", then check the file.
 
@@ -59,5 +62,5 @@ The run's own files are never committed: they must not travel into pull requests
 ## 6. Tell the person what comes next
 
 - Restart Claude Code in this folder and trust the folder, so the settings load.
-- Type `/mcp`, choose `atlassian`, sign in, and pick the site. If no `atlassian` server is listed, copy `<plugin>/templates/run-folder/mcp.json` to `.mcp.json` in this folder and restart.
+- With the Jira tracker: type `/mcp`, choose `atlassian`, sign in, and pick the site. If no `atlassian` server is listed, copy `<plugin>/templates/run-folder/mcp.json` to `.mcp.json` in this folder and restart. With the files tracker there is nothing to sign in to.
 - The person who runs the delivery then types `/sf-adsd:deliver <business request>`.

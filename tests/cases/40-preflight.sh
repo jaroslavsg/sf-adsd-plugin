@@ -168,3 +168,33 @@ grep -vxF '.sf-adsd/' "$RUN/.git/info/exclude" > "$TMP/ex" && cp "$TMP/ex" "$RUN
 run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
 expect ".sf-adsd not ignored warns" 0 "WARN  run files: .sf-adsd/ is not ignored"
 export FAKE_GH_SCENARIO=/dev/null
+
+# 0.6.0: preflight checks only what the edition needs.
+export FAKE_GH_SCENARIO="$TMP/gh-ok.sh"
+pf_folder
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "preflight names the edition" 0 "PASS  edition: full, tracker jira, git.mode pr"
+new_run_folder
+jq '.tracker = "files" | .git.mode = "local" | del(.jira)' "$RUN/sf-adsd.json" > "$TMP/c.json" && mv "$TMP/c.json" "$RUN/sf-adsd.json"
+export FAKE_GH_SCENARIO=/dev/null
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "files tracker and local git need no Jira, gh or origin" 0 "Preflight PASSED" "FAIL"
+expect "local git skips the GitHub checks" 0 "SKIP  GitHub: git.mode local"
+check "local git asks gh nothing" '[[ ! -s "$FAKE_GH_LOG" ]]'
+new_run_folder
+jq '.edition = "plan"' "$RUN/sf-adsd.json" > "$TMP/c.json" && mv "$TMP/c.json" "$RUN/sf-adsd.json"
+chmod a-w "$RUN/.git"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "the plan edition only warns on a read-only .git" 0 "WARN  git writable:" "FAIL"
+expect "the plan edition skips the GitHub checks" 0 "SKIP  GitHub: the plan edition writes no code"
+chmod u+w "$RUN/.git"
+new_run_folder
+jq '.edition = "nope"' "$RUN/sf-adsd.json" > "$TMP/c.json" && mv "$TMP/c.json" "$RUN/sf-adsd.json"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "an unknown edition fails preflight" 1 "FAIL  edition: sf-adsd.json: edition must be full, build or plan"
+new_run_folder
+jq 'del(.jira)' "$RUN/sf-adsd.json" > "$TMP/c.json" && mv "$TMP/c.json" "$RUN/sf-adsd.json"
+export FAKE_GH_SCENARIO="$TMP/gh-ok.sh"
+run "$TMP/sf-ok.sh" bash -c 'cd "$1" && "$2" preflight' _ "$RUN" "$CLI"
+expect "the Jira tracker still needs the Jira keys" 1 "FAIL  config jira.site:"
+export FAKE_GH_SCENARIO=/dev/null

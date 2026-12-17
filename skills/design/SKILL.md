@@ -8,6 +8,8 @@ argument-hint: "[change request]"
 
 `sf-adsd` is the plugin's CLI and `sf-adsd root` prints its folder (see the deliver skill); run from the run folder. Read `sf-adsd.json` for the config.
 
+**`tracker files`** (`sf-adsd edition`): every Jira and Confluence step follows `skills/deliver/tracker-files.md` (in the folder `sf-adsd root` prints), and its path goes to the agent. There is no Confluence space or parent page: skip the steps that read, check or rename them.
+
 1. `sf-adsd state stage-start design`.
 2. Dispatch the `sf-architect` agent with: the epic and story keys from `.sf-adsd/stories.md`; the list in `.sf-adsd/customizations.md`; the config (including `deployCheckOrgAlias` and `git.branch`); the run's Confluence space and parent page id (`sf-adsd state get .confluence.space`, `sf-adsd state get .confluence.parent_page_id`; if the id is empty, tell the architect there is no parent page, so the page goes to the space root); the plugin root; on a re-run, the change request, the page URL and the technical story keys from `.sf-adsd/design.md`, so the architect updates its technical stories instead of creating new ones.
 3. If the result is `needs-input`, follow "Questions to the person" in the deliver skill, then dispatch `sf-architect` again with the answers.

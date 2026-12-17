@@ -1,6 +1,6 @@
 # sf-adsd state: the run's state.json and its event log run.jsonl.
 
-STAGES="setup refine gate1 design gate2 build gate3 qa gate4 release gate5 done"
+STAGES="setup intake refine gate1 design gate2 build gate3 qa gate4 release gate5 done"
 
 valid_stage() { case " $STAGES " in *" $1 "*) return 0 ;; esac; echo "Unknown stage: $1 (stages: $STAGES)" >&2; exit 2; }
 
